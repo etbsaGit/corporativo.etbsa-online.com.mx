@@ -8,7 +8,7 @@
     <q-card flat bordered class="bg-grey-1 q-mb-md">
       <q-card-section class="q-pa-sm">
         <div class="row q-col-gutter-sm">
-          <div class="col-12 col-sm-6">
+          <div class="col-12 col-sm-4">
             <q-input
               v-model="formVehicle.placas"
               outlined
@@ -27,7 +27,7 @@
             </q-input>
           </div>
 
-          <div class="col-12 col-sm-6">
+          <div class="col-12 col-sm-5">
             <q-input
               v-model="formVehicle.serie"
               outlined
@@ -42,6 +42,25 @@
             >
               <template v-slot:prepend>
                 <q-icon name="tag" color="primary" />
+              </template>
+            </q-input>
+          </div>
+
+          <div class="col-12 col-sm-3">
+            <q-input
+              v-model.number="formVehicle.edenred_id"
+              type="number"
+              outlined
+              dense
+              clearable
+              bg-color="white"
+              label="ID Edenred"
+              placeholder="Ej. 12345"
+              hide-bottom-space
+              @update:model-value="(val) => (formVehicle.edenred_id = val === '' || val === null ? null : Number(val))"
+            >
+              <template v-slot:prepend>
+                <q-icon name="local_gas_station" color="primary" />
               </template>
             </q-input>
           </div>
@@ -347,6 +366,7 @@ const formVehicle = ref({
   id: vehicle ? vehicle.id : null,
   placas: vehicle ? vehicle.placas : null,
   serie: vehicle ? vehicle.serie : null,
+  edenred_id: vehicle ? vehicle.edenred_id : null,
   marca_id: vehicle ? vehicle.marca_id : null,
   modelo_id: vehicle ? vehicle.modelo_id : null,
   tipo_id: vehicle ? vehicle.tipo_id : null,

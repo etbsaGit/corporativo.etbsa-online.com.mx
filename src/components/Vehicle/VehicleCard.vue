@@ -115,6 +115,13 @@
                 {{ vehicle?.departamento?.nombre || 'No asignado' }}
               </div>
             </div>
+            <div class="col-12 col-sm-6">
+              <div class="text-caption text-grey-7">ID Edenred:</div>
+              <div class="text-body1 text-weight-medium">
+                <q-icon name="local_gas_station" size="xs" color="grey-7" class="q-mr-xs" />
+                {{ vehicle?.edenred_id || 'No registrado' }}
+              </div>
+            </div>
           </div>
         </q-card-section>
       </q-card>

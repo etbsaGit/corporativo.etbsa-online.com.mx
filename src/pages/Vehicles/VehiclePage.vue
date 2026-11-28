@@ -255,7 +255,15 @@
 
         <template v-slot:body-cell-placas_serie="props">
           <q-td :props="props">
-            <div class="text-weight-medium">{{ props.row.placas }}</div>
+            <div class="row items-center q-gutter-x-xs">
+              <span class="text-weight-medium">{{ props.row.placas }}</span>
+              <q-badge
+                v-if="props.row.edenred_id"
+                color="blue-grey-2"
+                text-color="blue-grey-9"
+                :label="`Edenred: ${props.row.edenred_id}`"
+              />
+            </div>
             <div class="text-caption text-grey-7">{{ props.row.serie }}</div>
           </q-td>
         </template>
