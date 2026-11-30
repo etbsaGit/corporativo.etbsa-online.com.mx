@@ -95,7 +95,7 @@
             <q-input
               v-model.number="newLts"
               type="number"
-              min="1"
+              min="0"
               step="1"
               label="Litros (L)"
               outlined
@@ -114,7 +114,7 @@
               label="Agregar"
               class="full-width"
               no-caps
-              :disable="!newVehicleId || !newLts || Number(newLts) < 1 || loading || saving"
+              :disable="!newVehicleId || newLts === null || newLts === '' || isNaN(Number(newLts)) || Number(newLts) < 0 || loading || saving"
               @click="addVehicleRow"
             />
           </div>
@@ -183,13 +183,13 @@
                 <q-input
                   v-model.number="item.lts_cargar"
                   type="number"
-                  min="1"
+                  min="0"
                   step="1"
                   dense
                   outlined
                   suffix="L"
                   input-class="text-center text-weight-bold"
-                  :error="!item.lts_cargar || Number(item.lts_cargar) < 1"
+                  :error="item.lts_cargar === null || item.lts_cargar === '' || isNaN(Number(item.lts_cargar)) || Number(item.lts_cargar) < 0"
                   hide-bottom-space
                   :disable="saving"
                 />
@@ -341,7 +341,13 @@ const loadConfig = async () => {
     const list = Array.isArray(res) ? res : res?.data || [];
     rows.value = list.map((item) => ({
       vehicle_id: Number(item.vehicle_id),
-      lts_cargar: Number(item.lts_cargar) || 1,
+      lts_cargar:
+        item.lts_cargar !== null &&
+        item.lts_cargar !== undefined &&
+        item.lts_cargar !== "" &&
+        !isNaN(Number(item.lts_cargar))
+          ? Number(item.lts_cargar)
+          : 0,
       vehicle:
         item.vehicle ||
         props.vehicles.find((v) => Number(v.id) === Number(item.vehicle_id)) ||
@@ -355,7 +361,14 @@ const loadConfig = async () => {
 };
 
 const addVehicleRow = () => {
-  if (!newVehicleId.value || !newLts.value || Number(newLts.value) < 1) {
+  if (
+    !newVehicleId.value ||
+    newLts.value === null ||
+    newLts.value === undefined ||
+    newLts.value === "" ||
+    isNaN(Number(newLts.value)) ||
+    Number(newLts.value) < 0
+  ) {
     return;
   }
   const veh = props.vehicles.find(
@@ -376,12 +389,17 @@ const removeRow = (index) => {
 
 const saveConfig = async () => {
   const invalid = rows.value.some(
-    (r) => !r.lts_cargar || Number(r.lts_cargar) < 1
+    (r) =>
+      r.lts_cargar === null ||
+      r.lts_cargar === undefined ||
+      r.lts_cargar === "" ||
+      isNaN(Number(r.lts_cargar)) ||
+      Number(r.lts_cargar) < 0
   );
   if (invalid) {
     $q.notify({
       type: "warning",
-      message: "Todas las unidades deben tener al menos 1 litro asignado.",
+      message: "Todas las unidades deben tener una cantidad de litros válida (0 o mayor).",
       position: "top",
     });
     return;

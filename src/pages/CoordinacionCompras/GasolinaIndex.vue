@@ -687,6 +687,23 @@
               <span v-else class="text-caption text-grey-5">-</span>
             </q-td>
 
+            <!-- Estatus de la Solicitud -->
+            <q-td key="estatus" :props="props" class="text-center">
+              <q-badge
+                v-if="getOrdenEstatus(props.row)"
+                :style="
+                  getOrdenEstatus(props.row)?.color
+                    ? { backgroundColor: getOrdenEstatus(props.row).color }
+                    : null
+                "
+                :color="!getOrdenEstatus(props.row)?.color ? 'primary' : null"
+                class="q-px-sm q-py-xs text-weight-bold"
+              >
+                {{ getOrdenEstatus(props.row)?.nombre }}
+              </q-badge>
+              <span v-else class="text-caption text-grey-5">-</span>
+            </q-td>
+
             <!-- Cargo (Sucursal / Depto / Solicitante) -->
             <q-td key="cargo" :props="props">
               <div class="text-caption text-weight-medium">
@@ -712,23 +729,6 @@
               <div class="text-caption text-grey-8">
                 {{ props.row.solicitante?.nombreCompleto || "-" }}
               </div>
-            </q-td>
-
-            <!-- Estatus de la Solicitud -->
-            <q-td key="estatus" :props="props" class="text-center">
-              <q-badge
-                v-if="getOrdenEstatus(props.row)"
-                :style="
-                  getOrdenEstatus(props.row)?.color
-                    ? { backgroundColor: getOrdenEstatus(props.row).color }
-                    : null
-                "
-                :color="!getOrdenEstatus(props.row)?.color ? 'primary' : null"
-                class="q-px-sm q-py-xs text-weight-bold"
-              >
-                {{ getOrdenEstatus(props.row)?.nombre }}
-              </q-badge>
-              <span v-else class="text-caption text-grey-5">-</span>
             </q-td>
 
             <!-- Unidad / Placas -->
@@ -2392,16 +2392,16 @@ const columns = [
     sortable: true,
   },
   {
-    name: "cargo",
-    align: "left",
-    field: "cargo",
-    label: "Sucursal / Depto / Solicitante",
-  },
-  {
     name: "estatus",
     align: "center",
     field: "estatus",
     label: "Estatus",
+  },
+  {
+    name: "cargo",
+    align: "left",
+    field: "cargo",
+    label: "Sucursal / Depto / Solicitante",
   },
   {
     name: "unidad",
