@@ -349,9 +349,38 @@
                 </q-tooltip>
               </q-btn>
 
-              <!-- Botón Quitar Filtro de Estatus -->
+              <!-- Botón 5: Automáticas (Morado) -->
               <q-btn
-                v-if="filterForm.estatus_id"
+                dense
+                no-caps
+                :unelevated="Boolean(filterForm.is_automatica)"
+                :outline="!filterForm.is_automatica"
+                color="deep-purple"
+                icon="autorenew"
+                class="q-px-sm text-weight-bold"
+                @click="toggleAutomaticaFilter"
+              >
+                <span>Automáticas</span>
+                <q-badge
+                  v-if="countAutomaticas > 0"
+                  :color="filterForm.is_automatica ? 'white' : 'deep-purple'"
+                  :text-color="filterForm.is_automatica ? 'deep-purple' : 'white'"
+                  class="q-ml-xs text-weight-bolder"
+                >
+                  {{ countAutomaticas }}
+                </q-badge>
+                <q-tooltip>
+                  {{
+                    filterForm.is_automatica
+                      ? "Filtro activo: clic para mostrar todas"
+                      : "Filtrar únicamente solicitudes automáticas"
+                  }}
+                </q-tooltip>
+              </q-btn>
+
+              <!-- Botón Quitar Filtro de Estatus / Automáticas -->
+              <q-btn
+                v-if="filterForm.estatus_id || filterForm.is_automatica"
                 flat
                 dense
                 round
@@ -360,7 +389,7 @@
                 icon="close"
                 @click="clearStatusFilter"
               >
-                <q-tooltip>Quitar filtro de estatus (mostrar todas)</q-tooltip>
+                <q-tooltip>Quitar filtro rápido (mostrar todas)</q-tooltip>
               </q-btn>
             </div>
 
@@ -2180,6 +2209,7 @@ const filterForm = ref({
   suc_cargo_id: null,
   depto_cargo_id: null,
   estatus_id: null,
+  is_automatica: null,
 });
 
 const statusCounts = ref({
@@ -2187,6 +2217,7 @@ const statusCounts = ref({
   por_dispersar: 0,
   dispersado: 0,
   no_autorizado: 0,
+  automaticas: 0,
   solicitado_id: null,
   por_dispersar_id: null,
   dispersado_id: null,
@@ -2263,6 +2294,17 @@ const countPorDispersar = computed(() => {
   ).length;
 });
 
+const countAutomaticas = computed(() => {
+  if (
+    statusCounts.value &&
+    statusCounts.value.automaticas !== undefined &&
+    statusCounts.value.automaticas !== null
+  ) {
+    return Number(statusCounts.value.automaticas);
+  }
+  return rows.value.filter((r) => Boolean(r.is_automatica)).length;
+});
+
 const isEstatusActive = (estatusId) => {
   return (
     estatusId !== null &&
@@ -2283,8 +2325,14 @@ const filterByStatus = (estatusId) => {
   getRows(1);
 };
 
+const toggleAutomaticaFilter = () => {
+  filterForm.value.is_automatica = filterForm.value.is_automatica ? null : true;
+  getRows(1);
+};
+
 const clearStatusFilter = () => {
   filterForm.value.estatus_id = null;
+  filterForm.value.is_automatica = null;
   getRows(1);
 };
 
@@ -2294,7 +2342,8 @@ const hasActiveFilters = computed(() => {
       filterForm.value.vehicle_id ||
       filterForm.value.suc_cargo_id ||
       filterForm.value.depto_cargo_id ||
-      filterForm.value.estatus_id
+      filterForm.value.estatus_id ||
+      filterForm.value.is_automatica
   );
 });
 
@@ -2315,6 +2364,7 @@ const clearFilters = () => {
     suc_cargo_id: null,
     depto_cargo_id: null,
     estatus_id: null,
+    is_automatica: null,
   };
   getRows(1);
 };
@@ -2698,6 +2748,54 @@ const getForms = async () => {
   }
 };
 
+const isSolicitudCerrada = (row) => {
+  const estatusNombre = (getOrdenEstatus(row)?.nombre || "")
+    .trim()
+    .toLowerCase();
+  return estatusNombre === "dispersada" || estatusNombre === "no autorizado";
+};
+
+const parseFechaRequeridaTime = (fechaStr) => {
+  if (!fechaStr) return null;
+  const datePart = String(fechaStr).slice(0, 10);
+  const parts = datePart.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+
+const sortRowsForAutomaticas = (list) => {
+  return [...list].sort((a, b) => {
+    const aCerrada = isSolicitudCerrada(a);
+    const bCerrada = isSolicitudCerrada(b);
+    const aTime = parseFechaRequeridaTime(a?.fecha_requerida);
+    const bTime = parseFechaRequeridaTime(b?.fecha_requerida);
+
+    // Grupo 0: Pendientes con fecha_requerida (vencidas o próximas a vencer)
+    // Grupo 1: Pendientes sin fecha_requerida
+    // Grupo 2: Ya dispersadas o no autorizadas
+    const aGroup = !aCerrada && aTime !== null ? 0 : !aCerrada ? 1 : 2;
+    const bGroup = !bCerrada && bTime !== null ? 0 : !bCerrada ? 1 : 2;
+
+    if (aGroup !== bGroup) {
+      return aGroup - bGroup;
+    }
+
+    if (aGroup === 0) {
+      if (aTime !== bTime) {
+        return aTime - bTime;
+      }
+      return Number(b.id || 0) - Number(a.id || 0);
+    }
+
+    if (aTime !== null && bTime !== null && aTime !== bTime) {
+      return bTime - aTime;
+    }
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
+};
+
 const getRows = async (page = 1) => {
   loading.value = true;
   try {
@@ -2710,7 +2808,10 @@ const getRows = async (page = 1) => {
       : "/api/gasolinas";
     const res = await sendRequest("POST", final, endpoint, "");
     if (res) {
-      rows.value = res.data || [];
+      const rawData = res.data || [];
+      rows.value = filterForm.value.is_automatica
+        ? sortRowsForAutomaticas(rawData)
+        : rawData;
       current_page.value = res.current_page || 1;
       next_page_url.value = res.next_page_url;
       prev_page_url.value = res.prev_page_url;
