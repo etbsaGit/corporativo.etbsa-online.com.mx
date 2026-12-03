@@ -42,6 +42,7 @@
               options-dense
               :clearable="!fixedVehicleId"
               :disable="!!fixedVehicleId"
+              :loading="checkingChecklist"
               bg-color="white"
               :rules="[(val) => !!val || 'Seleccione una unidad']"
             >
@@ -88,6 +89,29 @@
                     ? formatKm(ultimoKmUnidad)
                     : "Sin registro previo (0 km)"
                 }}
+              </div>
+            </div>
+
+            <!-- Aviso para Admin / Coordinador de compras / Director administrativo cuando falta checklist -->
+            <div
+              v-if="
+                selectedVehicle &&
+                selectedVehicleChecklistMissing &&
+                canBypassChecklistBlock
+              "
+              class="q-mt-xs q-px-sm q-py-xs rounded-borders bg-deep-orange-1 text-deep-orange-10 row items-center justify-between no-wrap q-gutter-x-xs border-deep-orange"
+            >
+              <div class="row items-center no-wrap q-gutter-x-xs">
+                <q-icon
+                  name="warning_amber"
+                  size="18px"
+                  color="deep-orange-9"
+                />
+                <span class="text-caption text-weight-medium">
+                  Este vehículo aún no tiene realizado el checklist físico del
+                  trimestre actual (T{{ serverTrimestreActual }} -
+                  {{ serverAnioActual }}).
+                </span>
               </div>
             </div>
           </div>
@@ -429,13 +453,472 @@
       </q-card>
     </q-dialog>
   </q-form>
+
+  <!-- Modal Bloqueante: Vehículo sin Checklist del Trimestre Actual (Usuarios estándar) -->
+  <q-dialog v-model="showChecklistBlockedModal" persistent>
+    <q-card
+      style="width: 500px; max-width: 95vw"
+      class="q-pa-none"
+      aria-labelledby="checklist-blocked-title"
+    >
+      <q-card-section class="bg-deep-orange-8 text-white q-py-sm">
+        <div class="row items-center no-wrap">
+          <q-avatar
+            icon="fact_check"
+            color="white"
+            text-color="deep-orange-8"
+            size="md"
+            class="q-mr-sm"
+          />
+          <div class="col">
+            <div
+              id="checklist-blocked-title"
+              class="text-subtitle1 text-weight-bold leading-tight"
+            >
+              Checklist Trimestral Pendiente
+            </div>
+            <div class="text-caption text-orange-1">
+              Trimestre {{ serverTrimestreActual }} ({{ serverAnioActual }})
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="q-pa-md q-gutter-y-sm">
+        <div
+          v-if="checklistModalVehicle"
+          class="q-pa-sm rounded-borders bg-orange-1 border-deep-orange row items-center justify-between"
+        >
+          <div class="row items-center q-gutter-x-sm">
+            <q-badge color="primary" class="text-weight-bold q-px-sm q-py-xs">
+              {{ checklistModalVehicle.placas || "S/P" }}
+            </q-badge>
+            <span class="text-body2 text-weight-bold text-grey-9">
+              {{ getVehicleNombre(checklistModalVehicle) }}
+            </span>
+          </div>
+          <q-badge color="deep-orange-8" outline class="text-weight-bold">
+            Sin checklist T{{ serverTrimestreActual }}
+          </q-badge>
+        </div>
+
+        <div class="text-body2 text-grey-9">
+          No se puede realizar la solicitud de gasolina debido a que primero se
+          debe realizar el
+          <strong>checklist de documentos físicos del trimestre actual</strong>
+          (T{{ serverTrimestreActual }} - {{ serverAnioActual }}) de la unidad.
+        </div>
+
+        <div class="text-caption text-grey-7">
+          Documentos a verificar en físico: Placa delantera, Placa trasera,
+          Tarjeta de circulación y Verificación.
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-actions align="right" class="q-pa-sm bg-grey-2 q-gutter-x-sm">
+        <q-btn
+          flat
+          label="Cerrar"
+          color="grey-8"
+          @click="handleCloseBlockedModal"
+        />
+        <q-btn
+          unelevated
+          autofocus
+          color="primary"
+          icon="fact_check"
+          label="Realizar Checklist"
+          class="text-weight-bold q-px-md"
+          @click="openChecklistFormFromBlocked"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- Modal Informativo: Vehículo sin Checklist (Admin / Coordinador de compras / Director administrativo) -->
+  <q-dialog v-model="showChecklistWarningModal">
+    <q-card
+      style="width: 500px; max-width: 95vw"
+      class="q-pa-none"
+      aria-labelledby="checklist-warning-title"
+    >
+      <q-card-section class="bg-amber-9 text-white q-py-sm">
+        <div class="row items-center no-wrap">
+          <q-avatar
+            icon="warning_amber"
+            color="white"
+            text-color="amber-9"
+            size="md"
+            class="q-mr-sm"
+          />
+          <div class="col">
+            <div
+              id="checklist-warning-title"
+              class="text-subtitle1 text-weight-bold leading-tight"
+            >
+              Aviso: Checklist Trimestral Pendiente
+            </div>
+            <div class="text-caption text-amber-1">
+              Trimestre {{ serverTrimestreActual }} ({{ serverAnioActual }})
+            </div>
+          </div>
+          <q-btn
+            icon="close"
+            aria-label="Cerrar"
+            flat
+            round
+            dense
+            v-close-popup
+          />
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="q-pa-md q-gutter-y-sm">
+        <div
+          v-if="checklistModalVehicle"
+          class="q-pa-sm rounded-borders bg-amber-1 border-amber row items-center justify-between"
+        >
+          <div class="row items-center q-gutter-x-sm">
+            <q-badge color="primary" class="text-weight-bold q-px-sm q-py-xs">
+              {{ checklistModalVehicle.placas || "S/P" }}
+            </q-badge>
+            <span class="text-body2 text-weight-bold text-grey-9">
+              {{ getVehicleNombre(checklistModalVehicle) }}
+            </span>
+          </div>
+          <q-badge color="amber-10" outline class="text-weight-bold">
+            Pendiente T{{ serverTrimestreActual }}
+          </q-badge>
+        </div>
+
+        <div class="text-body2 text-grey-9">
+          Este vehículo aún no tiene realizado el
+          <strong>checklist de documentos físicos del trimestre actual</strong>
+          (T{{ serverTrimestreActual }} - {{ serverAnioActual }}).
+        </div>
+
+        <div class="text-caption text-grey-7">
+          Por tu perfil puedes continuar con el registro de la solicitud de
+          gasolina.
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-actions align="right" class="q-pa-sm bg-grey-2">
+        <q-btn
+          unelevated
+          autofocus
+          color="primary"
+          label="Continuar"
+          class="text-weight-bold q-px-md"
+          v-close-popup
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- Modal Formulario: Realizar Checklist Físico del Trimestre Actual -->
+  <q-dialog v-model="showChecklistFormModal" persistent>
+    <q-card
+      style="width: 680px; max-width: 96vw"
+      class="q-pa-none"
+      aria-labelledby="checklist-form-title"
+    >
+      <q-card-section class="bg-primary text-white q-py-sm">
+        <div class="row items-center no-wrap">
+          <q-avatar
+            icon="fact_check"
+            color="white"
+            text-color="primary"
+            size="md"
+            class="q-mr-sm"
+          />
+          <div class="col">
+            <div id="checklist-form-title" class="text-h6 leading-tight">
+              Realizar Checklist Trimestral (T{{ serverTrimestreActual }} -
+              {{ serverAnioActual }})
+            </div>
+            <div class="text-caption text-blue-1">
+              Verifique físicamente los documentos y placas de la unidad
+            </div>
+          </div>
+          <q-btn
+            icon="close"
+            aria-label="Cerrar"
+            flat
+            round
+            dense
+            @click="handleCancelChecklistForm"
+          />
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-form ref="checklistFormRef" @submit="submitChecklist">
+        <q-card-section
+          class="q-pa-md scroll modal-scroll-contain"
+          style="max-height: 76vh"
+        >
+          <!-- Banner de Información Automática (Verificador, Fecha y Trimestre) -->
+          <q-card
+            flat
+            bordered
+            class="bg-blue-1 border-blue q-pa-sm q-mb-md"
+          >
+            <div class="row q-col-gutter-sm items-center">
+              <div class="col-12 col-sm-6">
+                <div class="text-caption text-grey-7">Verificado por:</div>
+                <div
+                  class="text-subtitle2 text-weight-bold text-primary row items-center"
+                >
+                  <q-icon name="person" size="16px" class="q-mr-xs" />
+                  {{ currentUserDisplayName }}
+                </div>
+              </div>
+              <div class="col-6 col-sm-3">
+                <div class="text-caption text-grey-7">Fecha (Automática):</div>
+                <div
+                  class="text-subtitle2 text-weight-bold text-dark row items-center"
+                >
+                  <q-icon
+                    name="event"
+                    size="16px"
+                    class="q-mr-xs text-primary"
+                  />
+                  {{ formatDisplayDate(serverFechaActual) }}
+                </div>
+              </div>
+              <div class="col-6 col-sm-3">
+                <div class="text-caption text-grey-7">Trimestre:</div>
+                <q-badge
+                  color="indigo-7"
+                  class="q-px-sm q-py-xs text-weight-bold"
+                >
+                  Trimestre {{ serverTrimestreActual }} ({{
+                    serverAnioActual
+                  }})
+                </q-badge>
+              </div>
+            </div>
+          </q-card>
+
+          <!-- 1. Unidad Vehicular a Revisar -->
+          <div class="text-subtitle2 text-weight-bold text-primary q-mb-xs">
+            1. Unidad Vehicular a Revisar
+          </div>
+          <q-card
+            v-if="checklistTargetVehicle"
+            flat
+            bordered
+            class="bg-grey-1 q-pa-sm q-mb-md"
+          >
+            <div class="row q-col-gutter-xs text-caption">
+              <div class="col-12 col-sm-6">
+                <strong>Placas:</strong>
+                <q-badge color="primary" class="q-ml-xs text-weight-bold">
+                  {{ checklistTargetVehicle.placas || "S/P" }}
+                </q-badge>
+              </div>
+              <div class="col-12 col-sm-6">
+                <strong>Serie:</strong>
+                {{ checklistTargetVehicle.serie || "N/A" }}
+              </div>
+              <div class="col-12 col-sm-6">
+                <strong>Unidad:</strong>
+                {{ getVehicleNombre(checklistTargetVehicle) }}
+              </div>
+              <div class="col-12 col-sm-6">
+                <strong>Sucursal / Depto:</strong>
+                {{ checklistTargetVehicle.sucursal?.nombre || "-" }} /
+                {{ checklistTargetVehicle.departamento?.nombre || "-" }}
+              </div>
+              <div
+                v-if="checklistTargetVehicle.responsable"
+                class="col-12 text-primary text-weight-medium"
+              >
+                <strong>Responsable asignado:</strong>
+                {{ checklistTargetVehicle.responsable.nombreCompleto }}
+              </div>
+            </div>
+          </q-card>
+
+          <!-- 2. Checklist de Documentos en Físico -->
+          <div class="row items-center justify-between q-mt-sm q-mb-xs">
+            <div class="text-subtitle2 text-weight-bold text-primary">
+              2. Checklist de Documentos y Placas en Físico *
+            </div>
+            <div class="row q-gutter-x-xs">
+              <q-btn
+                flat
+                dense
+                size="sm"
+                color="positive"
+                icon="done_all"
+                label="Marcar todos Sí"
+                @click="setAllChecklist(true)"
+              />
+              <q-btn
+                flat
+                dense
+                size="sm"
+                color="grey-7"
+                icon="remove_done"
+                label="Marcar todos No"
+                @click="setAllChecklist(false)"
+              />
+            </div>
+          </div>
+
+          <div class="text-caption text-grey-7 q-mb-sm">
+            Indique si la unidad cuenta físicamente con cada uno de los
+            siguientes elementos:
+          </div>
+
+          <div class="column q-gutter-y-sm q-mb-md">
+            <q-card
+              v-for="(item, idx) in checklistForm.detalles"
+              :key="item.documento"
+              flat
+              bordered
+              class="q-pa-sm transition-generic"
+              :class="
+                item.existencia
+                  ? 'bg-green-1 border-positive'
+                  : 'bg-red-1 border-negative'
+              "
+            >
+              <div class="row items-center justify-between no-wrap">
+                <div class="row items-center no-wrap q-gutter-x-sm">
+                  <q-avatar
+                    size="34px"
+                    :color="item.existencia ? 'positive' : 'negative'"
+                    text-color="white"
+                    :icon="getDocIcon(item.documento)"
+                  />
+                  <div>
+                    <div class="text-subtitle2 text-weight-bold text-dark">
+                      {{ idx + 1 }}. {{ item.documento }}
+                    </div>
+                    <div class="text-caption text-grey-8">
+                      {{ getDocDescription(item.documento) }}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="row items-center q-gutter-x-xs no-wrap">
+                  <q-btn-toggle
+                    v-model="item.existencia"
+                    unelevated
+                    rounded
+                    dense
+                    toggle-color="primary"
+                    :options="[
+                      {
+                        label: 'Sí tiene',
+                        value: true,
+                        icon: 'check_circle',
+                      },
+                      {
+                        label: 'No tiene',
+                        value: false,
+                        icon: 'cancel',
+                      },
+                    ]"
+                    :toggle-text-color="'white'"
+                    color="white"
+                    text-color="grey-8"
+                    class="shadow-1"
+                  />
+                </div>
+              </div>
+            </q-card>
+          </div>
+
+          <!-- 3. Observaciones / Notas -->
+          <div class="row items-center justify-between q-mb-xs">
+            <div
+              class="text-subtitle2 text-weight-bold"
+              :class="hasMissingDocuments ? 'text-negative' : 'text-primary'"
+            >
+              3. Notas u Observaciones
+              {{
+                hasMissingDocuments
+                  ? "(Obligatorio por documento faltante) *"
+                  : "(Opcional)"
+              }}
+            </div>
+            <q-badge
+              v-if="hasMissingDocuments"
+              color="negative"
+              class="q-px-sm q-py-xs text-weight-bold"
+            >
+              <q-icon name="warning" size="13px" class="q-mr-xs" />
+              Justificar faltante(s)
+            </q-badge>
+          </div>
+          <q-input
+            v-model="checklistForm.notas"
+            type="textarea"
+            rows="2"
+            outlined
+            dense
+            maxlength="255"
+            counter
+            :placeholder="
+              hasMissingDocuments
+                ? 'Describe obligatoriamente el motivo por el cual no se cuenta con el/los documento(s) en físico...'
+                : 'Ej. Observaciones sobre el estado físico de las placas, tarjeta de circulación o holograma de verificación...'
+            "
+            :rules="[
+              (val) =>
+                !hasMissingDocuments ||
+                (val && val.trim().length > 0) ||
+                'Debes escribir un comentario explicando por qué falta al menos un documento en físico',
+            ]"
+          />
+        </q-card-section>
+
+        <q-separator />
+
+        <q-card-actions align="right" class="q-pa-sm bg-grey-2">
+          <q-btn
+            flat
+            label="Cancelar"
+            color="grey-8"
+            @click="handleCancelChecklistForm"
+          />
+          <q-btn
+            unelevated
+            type="submit"
+            color="primary"
+            icon="save"
+            label="Guardar Revisión"
+            :loading="submittingChecklist"
+          />
+        </q-card-actions>
+      </q-form>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from "vue";
+import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { date, useQuasar } from "quasar";
 import { useAuthStore } from "src/stores/auth";
-import { checkRole, checkPuestoIncludes } from "src/boot/functions";
+import { api } from "src/boot/axios";
+import {
+  sendRequest,
+  checkRole,
+  checkPuestoIncludes,
+} from "src/boot/functions";
 
 const props = defineProps({
   orden: {
@@ -460,12 +943,54 @@ const props = defineProps({
   },
 });
 
+const emit = defineEmits(["close-request", "checklist-completed"]);
+
 const authStore = useAuthStore();
 const $q = useQuasar();
 const myForm = ref(null);
 const fotoFile = ref(null);
 const fotoPreviewUrl = ref(null);
 const showPreviewDialog = ref(false);
+
+const DEFAULT_DOCUMENTS = [
+  "Placa delantera",
+  "Placa trasera",
+  "Tarjeta de circulación",
+  "Verificación",
+];
+
+const serverFechaActual = ref(new Date().toISOString().slice(0, 10));
+const serverTrimestreActual = ref(Math.ceil((new Date().getMonth() + 1) / 3));
+const serverAnioActual = ref(new Date().getFullYear());
+const documentosCatalog = ref([...DEFAULT_DOCUMENTS]);
+const canViewAllChecklists = ref(false);
+const authAssignedVehicles = ref([]);
+
+const checklistStatusMap = ref(new Map());
+const localCompletedChecklists = ref(new Set());
+const checkingChecklist = ref(false);
+const selectedVehicleChecklistMissing = ref(false);
+const blockedByChecklist = ref(false);
+const checklistModalVehicle = ref(null);
+const showChecklistBlockedModal = ref(false);
+const showChecklistWarningModal = ref(false);
+const lastWarnedVehicleId = ref(null);
+
+const showChecklistFormModal = ref(false);
+const submittingChecklist = ref(false);
+const checklistFormRef = ref(null);
+const checklistTargetVehicle = ref(null);
+const checklistForm = ref({
+  vehicle_id: null,
+  notas: "",
+  detalles: DEFAULT_DOCUMENTS.map((doc) => ({
+    documento: doc,
+    existencia: true,
+  })),
+});
+
+let latestCheckSeq = 0;
+let checklistContextPromise = null;
 
 const canChangeSolicitante = computed(() => {
   return (
@@ -474,6 +999,65 @@ const canChangeSolicitante = computed(() => {
     checkPuestoIncludes("Director administrativo")
   );
 });
+
+const canBypassChecklistBlock = computed(() => {
+  return (
+    checkRole("Admin") ||
+    checkRole("Coordinador de compras") ||
+    checkPuestoIncludes("Coordinador de compras") ||
+    checkRole("Director administrativo") ||
+    checkPuestoIncludes("Director administrativo")
+  );
+});
+
+const currentUserDisplayName = computed(() => {
+  const u = authStore.authUser;
+  return u?.empleado?.nombreCompleto || u?.name || "Usuario Actual";
+});
+
+const hasMissingDocuments = computed(() => {
+  const detalles = Array.isArray(checklistForm.value.detalles)
+    ? checklistForm.value.detalles
+    : [];
+  return detalles.some((d) => !d.existencia);
+});
+
+const formatDisplayDate = (dateStr) => {
+  if (!dateStr) return "-";
+  const clean = String(dateStr).slice(0, 10);
+  const parts = clean.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return clean;
+};
+
+const getDocIcon = (docName) => {
+  const lower = (docName || "").toLowerCase();
+  if (lower.includes("placa")) return "pin";
+  if (lower.includes("tarjeta")) return "badge";
+  if (lower.includes("verificaci")) return "verified";
+  return "description";
+};
+
+const getDocDescription = (docName) => {
+  const lower = (docName || "").toLowerCase();
+  if (lower.includes("delantera"))
+    return "Placa metálica delantera instalada y visible en la unidad";
+  if (lower.includes("trasera"))
+    return "Placa metálica trasera instalada y visible en la unidad";
+  if (lower.includes("tarjeta"))
+    return "Tarjeta de circulación física presente dentro del vehículo";
+  if (lower.includes("verificaci"))
+    return "Certificado / holograma de verificación vehicular en físico";
+  return "Documento físico requerido en la unidad";
+};
+
+const setAllChecklist = (state) => {
+  checklistForm.value.detalles.forEach((d) => {
+    d.existencia = Boolean(state);
+  });
+};
 
 const getDefaultDate = () => {
   return date.formatDate(new Date(), "YYYY-MM-DD");
@@ -591,16 +1175,24 @@ const getVehicleUltimoKm = (veh) => {
   return Math.max(Number(veh.ultimo_km || 0), Number(catVeh?.ultimo_km || 0));
 };
 
+const findVehicleById = (vehId) => {
+  if (!vehId) return null;
+  const targetId = Number(vehId);
+  const sources = [
+    props.allowedVehicles || [],
+    props.catalogs?.vehicles || [],
+    authAssignedVehicles.value || [],
+  ];
+  for (const list of sources) {
+    const found = list.find((v) => v && Number(v.id) === targetId);
+    if (found) return found;
+  }
+  return null;
+};
+
 const selectedVehicle = computed(() => {
   if (!formGasolina.value.vehicle_id) return null;
-  const list = props.allowedVehicles || props.catalogs?.vehicles || [];
-  return (
-    list.find((v) => Number(v.id) === Number(formGasolina.value.vehicle_id)) ||
-    (props.catalogs?.vehicles || []).find(
-      (v) => Number(v.id) === Number(formGasolina.value.vehicle_id)
-    ) ||
-    null
-  );
+  return findVehicleById(formGasolina.value.vehicle_id);
 });
 
 const ultimoKmUnidad = computed(() => {
@@ -853,12 +1445,359 @@ const initForm = () => {
   filteredDeptosCargo.value = props.catalogs?.deptos_cargo || [];
 };
 
+const shouldCheckChecklistForVehicle = (vehId) => {
+  if (!vehId) return false;
+  // Solo aplica a solicitudes manuales
+  if (props.orden?.is_automatica) return false;
+  if (props.orden && typeof props.orden === "object") {
+    return Number(vehId) !== Number(props.orden.vehicle_id);
+  }
+  return true;
+};
+
+const matchesCurrentQuarter = (c) => {
+  if (!c || typeof c !== "object") return false;
+  if (c.trimestre_revision !== undefined && c.trimestre_revision !== null) {
+    const q = Number(c.trimestre_revision);
+    const fechaStr = String(c.fecha_revision || c.created_at || "");
+    const y =
+      fechaStr.length >= 4
+        ? Number(fechaStr.slice(0, 4))
+        : Number(c.anio || serverAnioActual.value);
+    return (
+      q === Number(serverTrimestreActual.value) &&
+      y === Number(serverAnioActual.value)
+    );
+  }
+  return Boolean(c.id);
+};
+
+const extractHasCurrentQuarterChecklist = (veh) => {
+  if (!veh || typeof veh !== "object") return undefined;
+  if ("checklist_trimestre_actual" in veh) {
+    return Boolean(veh.checklist_trimestre_actual);
+  }
+  if ("checklistTrimestreActual" in veh) {
+    return Boolean(veh.checklistTrimestreActual);
+  }
+  const arr =
+    veh.checklists ||
+    veh.checklist ||
+    veh.vehicle_checklists ||
+    veh.vehicleChecklists;
+  if (Array.isArray(arr)) {
+    return arr.some((item) => matchesCurrentQuarter(item));
+  }
+  return undefined;
+};
+
+const loadChecklistContext = () => {
+  if (checklistContextPromise) return checklistContextPromise;
+  checklistContextPromise = (async () => {
+    const [formsRes, authRes] = await Promise.allSettled([
+      api.get("/api/vehicleChecklist/forms"),
+      api.post("/api/vehicles/auth", {}),
+    ]);
+
+    if (formsRes.status === "fulfilled") {
+      const fData = formsRes.value?.data?.data ?? formsRes.value?.data;
+      if (fData && typeof fData === "object") {
+        if (fData.fecha_actual) serverFechaActual.value = fData.fecha_actual;
+        if (fData.trimestre_actual) {
+          serverTrimestreActual.value = Number(fData.trimestre_actual);
+        }
+        if (fData.anio_actual) {
+          serverAnioActual.value = Number(fData.anio_actual);
+        }
+        if (
+          Array.isArray(fData.documentos_checklist) &&
+          fData.documentos_checklist.length > 0
+        ) {
+          documentosCatalog.value = fData.documentos_checklist;
+        }
+        canViewAllChecklists.value = Boolean(fData.can_view_all);
+
+        if (Array.isArray(fData.vehicles)) {
+          fData.vehicles.forEach((v) => {
+            const st = extractHasCurrentQuarterChecklist(v);
+            if (st !== undefined && v?.id) {
+              checklistStatusMap.value.set(Number(v.id), st);
+            }
+          });
+        }
+      }
+    }
+
+    if (authRes.status === "fulfilled") {
+      const aData = authRes.value?.data?.data ?? authRes.value?.data;
+      if (aData && typeof aData === "object") {
+        if (aData.fecha_actual) serverFechaActual.value = aData.fecha_actual;
+        if (aData.trimestre_actual) {
+          serverTrimestreActual.value = Number(aData.trimestre_actual);
+        }
+        if (aData.anio_actual) {
+          serverAnioActual.value = Number(aData.anio_actual);
+        }
+        if (
+          Array.isArray(aData.documentos_checklist) &&
+          aData.documentos_checklist.length > 0
+        ) {
+          documentosCatalog.value = aData.documentos_checklist;
+        }
+
+        const vList = Array.isArray(aData.data)
+          ? aData.data
+          : Array.isArray(aData)
+          ? aData
+          : [];
+        authAssignedVehicles.value = vList;
+
+        vList.forEach((v) => {
+          if (!v?.id) return;
+          const has = Boolean(
+            v.checklist_trimestre_actual ||
+              v.checklistTrimestreActual ||
+              (Array.isArray(v.checklist) && v.checklist.length > 0)
+          );
+          checklistStatusMap.value.set(Number(v.id), has);
+        });
+      }
+    }
+  })();
+  return checklistContextPromise;
+};
+
+const verifyVehicleChecklist = async (vehId, { triggerUi = true } = {}) => {
+  const targetId = Number(vehId);
+  if (!targetId || !shouldCheckChecklistForVehicle(targetId)) {
+    selectedVehicleChecklistMissing.value = false;
+    blockedByChecklist.value = false;
+    return true;
+  }
+
+  if (localCompletedChecklists.value.has(targetId)) {
+    checklistStatusMap.value.set(targetId, true);
+    selectedVehicleChecklistMissing.value = false;
+    blockedByChecklist.value = false;
+    return true;
+  }
+
+  const seq = ++latestCheckSeq;
+  checkingChecklist.value = true;
+
+  try {
+    const immediateVeh = findVehicleById(targetId);
+    let hasChecklist = extractHasCurrentQuarterChecklist(immediateVeh);
+
+    if (hasChecklist === undefined) {
+      await loadChecklistContext();
+      if (seq !== latestCheckSeq) return true;
+
+      if (localCompletedChecklists.value.has(targetId)) {
+        hasChecklist = true;
+      } else if (checklistStatusMap.value.has(targetId)) {
+        hasChecklist = checklistStatusMap.value.get(targetId);
+      } else {
+        let foundInChecklists = false;
+        try {
+          const chkRes = await api.post("/api/vehiclesChecklists?page=1", {
+            vehicle_id: targetId,
+            trimestre_revision: serverTrimestreActual.value,
+            anio: serverAnioActual.value,
+            per_page: 10,
+            page: 1,
+          });
+          const chkData = chkRes?.data?.data ?? chkRes?.data;
+          const list = Array.isArray(chkData?.data)
+            ? chkData.data
+            : Array.isArray(chkData)
+            ? chkData
+            : [];
+          foundInChecklists = list.some(
+            (r) =>
+              !r.is_pending_vehicle &&
+              Number(r.vehicle_id) === targetId &&
+              matchesCurrentQuarter(r)
+          );
+        } catch {
+          // continuar con fallback
+        }
+
+        if (foundInChecklists) {
+          hasChecklist = true;
+        } else if (!canViewAllChecklists.value) {
+          try {
+            const vRes = await api.get(`/api/vehicle/${targetId}`);
+            const vDetail = vRes?.data?.data ?? vRes?.data;
+            if (vDetail && typeof vDetail === "object") {
+              const detailHas = extractHasCurrentQuarterChecklist(vDetail);
+              if (detailHas !== undefined) {
+                hasChecklist = detailHas;
+              }
+            }
+          } catch {
+            // ignorar
+          }
+        }
+
+        if (hasChecklist === undefined) {
+          hasChecklist = false;
+        }
+      }
+    }
+
+    checklistStatusMap.value.set(targetId, Boolean(hasChecklist));
+
+    if (seq !== latestCheckSeq) return Boolean(hasChecklist);
+    if (Number(formGasolina.value.vehicle_id) !== targetId) {
+      return Boolean(hasChecklist);
+    }
+
+    if (hasChecklist) {
+      selectedVehicleChecklistMissing.value = false;
+      blockedByChecklist.value = false;
+      return true;
+    }
+
+    selectedVehicleChecklistMissing.value = true;
+    checklistModalVehicle.value = findVehicleById(targetId) || {
+      id: targetId,
+      placas: "S/P",
+    };
+
+    if (canBypassChecklistBlock.value) {
+      blockedByChecklist.value = false;
+      if (triggerUi && lastWarnedVehicleId.value !== targetId) {
+        lastWarnedVehicleId.value = targetId;
+        showChecklistWarningModal.value = true;
+      }
+      return true;
+    } else {
+      blockedByChecklist.value = true;
+      if (triggerUi) {
+        showChecklistBlockedModal.value = true;
+      }
+      return false;
+    }
+  } finally {
+    if (seq === latestCheckSeq) {
+      checkingChecklist.value = false;
+    }
+  }
+};
+
+const handleCloseBlockedModal = () => {
+  showChecklistBlockedModal.value = false;
+  if (props.fixedVehicleId) {
+    emit("close-request");
+  } else {
+    formGasolina.value.vehicle_id = null;
+    selectedVehicleChecklistMissing.value = false;
+    blockedByChecklist.value = false;
+    nextTick(() => {
+      myForm.value?.resetValidation();
+    });
+  }
+};
+
+const openChecklistFormFromBlocked = () => {
+  const veh =
+    checklistModalVehicle.value ||
+    selectedVehicle.value ||
+    findVehicleById(formGasolina.value.vehicle_id);
+  if (!veh) return;
+  showChecklistBlockedModal.value = false;
+  checklistTargetVehicle.value = veh;
+  checklistForm.value = {
+    vehicle_id: Number(veh.id),
+    notas: "",
+    detalles: documentosCatalog.value.map((doc) => ({
+      documento: doc,
+      existencia: true,
+    })),
+  };
+  showChecklistFormModal.value = true;
+};
+
+const handleCancelChecklistForm = () => {
+  showChecklistFormModal.value = false;
+  if (!canBypassChecklistBlock.value) {
+    const vehId = Number(formGasolina.value.vehicle_id || 0);
+    if (vehId && !localCompletedChecklists.value.has(vehId)) {
+      if (props.fixedVehicleId) {
+        emit("close-request");
+      } else {
+        formGasolina.value.vehicle_id = null;
+        selectedVehicleChecklistMissing.value = false;
+        blockedByChecklist.value = false;
+        nextTick(() => {
+          myForm.value?.resetValidation();
+        });
+      }
+    }
+  }
+};
+
+const submitChecklist = async () => {
+  if (!checklistFormRef.value) return;
+  const valid = await checklistFormRef.value.validate();
+  if (!valid) return;
+
+  submittingChecklist.value = true;
+  try {
+    const vehId = Number(checklistForm.value.vehicle_id);
+    const payload = {
+      vehicle_id: vehId,
+      notas: checklistForm.value.notas,
+      detalles: checklistForm.value.detalles,
+    };
+
+    const res = await sendRequest("POST", payload, "/api/vehicleChecklist", "");
+    if (res) {
+      localCompletedChecklists.value.add(vehId);
+      checklistStatusMap.value.set(vehId, true);
+      selectedVehicleChecklistMissing.value = false;
+      blockedByChecklist.value = false;
+      showChecklistFormModal.value = false;
+      formGasolina.value.vehicle_id = vehId;
+
+      $q.notify({
+        type: "positive",
+        message:
+          "Checklist del trimestre actual registrado correctamente. Ya puedes continuar con tu solicitud de gasolina.",
+        position: "top",
+      });
+
+      emit("checklist-completed", vehId);
+    }
+  } finally {
+    submittingChecklist.value = false;
+  }
+};
+
 watch(
   () => props.orden,
   () => {
     initForm();
   },
   { immediate: true }
+);
+
+watch(
+  () => props.fixedVehicleId,
+  (newFixedId) => {
+    if (!props.orden && newFixedId && !formGasolina.value.vehicle_id) {
+      formGasolina.value.vehicle_id = Number(newFixedId);
+    }
+  }
+);
+
+watch(
+  () => props.allowedVehicles,
+  (allowed) => {
+    filteredVehicles.value = allowed || props.catalogs?.vehicles || [];
+  },
+  { deep: true }
 );
 
 watch(
@@ -875,11 +1814,40 @@ watch(
   { deep: true }
 );
 
+watch(
+  () => formGasolina.value.vehicle_id,
+  (newVehId, oldVehId) => {
+    if (Number(newVehId || 0) !== Number(oldVehId || 0)) {
+      lastWarnedVehicleId.value = null;
+    }
+    if (!newVehId) {
+      latestCheckSeq++;
+      checkingChecklist.value = false;
+      selectedVehicleChecklistMissing.value = false;
+      blockedByChecklist.value = false;
+      return;
+    }
+    verifyVehicleChecklist(newVehId, { triggerUi: true });
+  },
+  { immediate: true }
+);
+
 onMounted(() => {
-  initForm();
+  loadChecklistContext();
 });
 
 const validate = async () => {
+  blockedByChecklist.value = false;
+  const vehId = formGasolina.value.vehicle_id;
+  if (vehId && shouldCheckChecklistForVehicle(vehId)) {
+    const okChecklist = await verifyVehicleChecklist(vehId, {
+      triggerUi: true,
+    });
+    if (!okChecklist && !canBypassChecklistBlock.value) {
+      blockedByChecklist.value = true;
+      return false;
+    }
+  }
   if (!myForm.value) return false;
   return await myForm.value.validate();
 };
@@ -934,6 +1902,9 @@ defineExpose({
   get formGasolina() {
     return getPayload();
   },
+  get blockedByChecklist() {
+    return blockedByChecklist.value;
+  },
   getPayload,
 });
 </script>
@@ -941,5 +1912,20 @@ defineExpose({
 <style scoped>
 .border-amber {
   border: 1px solid #ffb300;
+}
+.border-deep-orange {
+  border: 1px solid #ff7043;
+}
+.border-positive {
+  border: 1px solid #21ba45 !important;
+}
+.border-negative {
+  border: 1px solid #c10015 !important;
+}
+.border-blue {
+  border: 1px solid #90caf9 !important;
+}
+.modal-scroll-contain {
+  overscroll-behavior: contain;
 }
 </style>

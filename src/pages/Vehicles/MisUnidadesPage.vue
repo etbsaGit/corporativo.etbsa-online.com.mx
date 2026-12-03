@@ -735,6 +735,8 @@
             "
             :allowed-vehicles="rows"
             :default-solicitante-id="authStore.authUser?.empleado?.id || null"
+            @close-request="showAddGasolina = false"
+            @checklist-completed="getRows"
           />
         </q-card-section>
       </q-card>
@@ -1693,7 +1695,9 @@ const openGasolinaModal = (vehicle = null) => {
 const postGasolinaRow = async () => {
   const valid = await addGasolinaRef.value.validate();
   if (!valid) {
-    dataIncomplete();
+    if (!addGasolinaRef.value?.blockedByChecklist) {
+      dataIncomplete();
+    }
     return;
   }
   savingGasolina.value = true;

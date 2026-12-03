@@ -1186,6 +1186,8 @@
           :default-solicitante-id="
             onlyMyUnit ? authStore.authUser?.empleado?.id : null
           "
+          @close-request="showAdd = false"
+          @checklist-completed="getForms"
         />
       </q-card-section>
     </q-card>
@@ -1233,6 +1235,7 @@
           :default-solicitante-id="
             onlyMyUnit ? authStore.authUser?.empleado?.id : null
           "
+          @close-request="showEdit = false"
         />
       </q-card-section>
     </q-card>
@@ -2842,7 +2845,9 @@ const getRows = async (page = 1) => {
 const postRow = async () => {
   const add_valid = await add.value.validate();
   if (!add_valid) {
-    dataIncomplete();
+    if (!add.value?.blockedByChecklist) {
+      dataIncomplete();
+    }
     return;
   }
   saving.value = true;
@@ -2862,7 +2867,9 @@ const postRow = async () => {
 const putRow = async () => {
   const edit_valid = await edit.value.validate();
   if (!edit_valid) {
-    dataIncomplete();
+    if (!edit.value?.blockedByChecklist) {
+      dataIncomplete();
+    }
     return;
   }
   saving.value = true;
