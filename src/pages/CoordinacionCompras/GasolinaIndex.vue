@@ -1304,11 +1304,11 @@
   <!-- Modal: Autorización Masiva de Solicitudes de Gasolina -->
   <q-dialog v-model="showBulkAuthModal" persistent>
     <q-card
-      style="width: 850px; max-width: 95vw; max-height: 90vh"
-      class="column"
+      style="width: 1400px; max-width: 96vw; max-height: 92vh"
+      class="column no-wrap"
     >
       <!-- Encabezado del Modal -->
-      <q-card-section class="row items-center q-pb-sm bg-positive text-white">
+      <q-card-section class="row items-center q-pb-sm bg-positive text-white col-auto">
         <q-avatar
           icon="verified"
           color="white"
@@ -1335,7 +1335,7 @@
       </q-card-section>
 
       <!-- Resumen / Estadísticas -->
-      <q-card-section class="q-pa-sm bg-grey-2">
+      <q-card-section class="q-pa-sm bg-grey-2 col-auto">
         <div class="row q-col-gutter-sm text-center">
           <div class="col-12 col-sm-4">
             <q-card flat bordered class="bg-white q-pa-xs">
@@ -1371,22 +1371,7 @@
       </q-card-section>
 
       <!-- Formulario y Detalle de Solicitudes -->
-      <q-card-section class="col scroll q-pa-md">
-        <!-- Observación / Comentario General -->
-        <q-input
-          v-model="bulkAuthForm.comentarios"
-          label="Comentario u Observación general (opcional)"
-          placeholder="Autorización masiva por Dirección Administrativa"
-          outlined
-          dense
-          autogrow
-          class="q-mb-md"
-        >
-          <template v-slot:prepend>
-            <q-icon name="notes" color="primary" />
-          </template>
-        </q-input>
-
+      <q-card-section class="col scroll q-pa-md" style="min-height: 0">
         <div
           class="text-subtitle2 text-weight-bold text-grey-8 q-mb-xs flex items-center justify-between"
         >
@@ -1409,6 +1394,7 @@
           flat
           bordered
           dense
+          wrap-cells
           separator="horizontal"
           class="q-mt-xs"
         >
@@ -1568,7 +1554,7 @@
 
       <!-- Botones de Acción -->
       <q-separator />
-      <q-card-actions align="right" class="bg-grey-1 q-pa-sm">
+      <q-card-actions align="right" class="bg-grey-1 q-pa-sm col-auto">
         <q-btn
           flat
           label="Cancelar"
@@ -1932,14 +1918,13 @@ const selectedRows = ref([]);
 const showBulkAuthModal = ref(false);
 const showAutomaticaModal = ref(false);
 const submittingBulkAuth = ref(false);
-const bulkAuthForm = ref({
-  comentarios: "",
-});
 
 const canAuthorizeGasolina = computed(() => {
   return (
     checkPuestoIncludes("Director administrativo") ||
     checkRole("Director administrativo") ||
+    checkPuestoIncludes("Coordinador de compras") ||
+    checkRole("Coordinador de compras") ||
     checkRole("Admin")
   );
 });
@@ -2115,7 +2100,6 @@ const openBulkAuthModal = () => {
       r.lts_dispersados = r.lts_solicitados || 0;
     }
   });
-  bulkAuthForm.value.comentarios = "";
   showBulkAuthModal.value = true;
 };
 
@@ -2138,7 +2122,7 @@ const submitBulkAuth = async () => {
         id: r.id,
         lts_dispersados: Number(r.lts_dispersados || r.lts_solicitados || 0),
       })),
-      comentarios: bulkAuthForm.value.comentarios?.trim() || null,
+      comentarios: null,
     };
 
     let res = null;

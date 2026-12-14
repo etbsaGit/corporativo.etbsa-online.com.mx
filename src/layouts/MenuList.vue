@@ -504,7 +504,7 @@
           <q-icon name="local_gas_station" />
         </q-item-section>
 
-        <q-item-section>Órdenes Compra - Gasolina</q-item-section>
+        <q-item-section>Administrar dispersión de gasolina</q-item-section>
       </q-item>
     </q-expansion-item>
 

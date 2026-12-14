@@ -2465,9 +2465,19 @@ const canReview = computed(() => {
   return isCoordOrAdmin && isEnRevision.value;
 });
 
+const canAuthorizeGasolina = computed(() => {
+  return (
+    checkPuestoIncludes("Director administrativo") ||
+    checkRole("Director administrativo") ||
+    checkPuestoIncludes("Coordinador de compras") ||
+    checkRole("Coordinador de compras") ||
+    checkRole("Admin")
+  );
+});
+
 const canShowDirectorAuth = computed(() => {
   if (props.onlyGasolina) {
-    return checkPuestoIncludes("Director administrativo");
+    return canAuthorizeGasolina.value;
   }
   return checkPuestoIncludes("Director administrativo") && isSolicitado.value;
 });
@@ -2508,7 +2518,7 @@ const printOrdenCompra = async () => {
 
 const canAuthorize = computed(() => {
   if (props.onlyGasolina) {
-    return checkPuestoIncludes("Director administrativo") && isTotalPending.value;
+    return canAuthorizeGasolina.value && isTotalPending.value;
   }
   if (canShowDirectorAuth.value) return true;
   if (canReview.value && revisionForm.value.accion === "autorizar_final") {
