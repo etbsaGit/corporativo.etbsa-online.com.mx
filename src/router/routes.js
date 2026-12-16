@@ -61,6 +61,11 @@ const routes = [
         component: () => import("src/pages/catalogos/index.vue"),
       },
       {
+        path: "/encargados-sucursal-departamento",
+        component: () =>
+          import("src/pages/CargoA/EncargadosSucursalDeptoPage.vue"),
+      },
+      {
         path: "/festivos",
         component: () => import("src/pages/Festivos/FestivosPage.vue"),
       },

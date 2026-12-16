@@ -281,26 +281,70 @@
                     }}
                   </div>
                 </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Sucursal Cargo</div>
-                  <div class="text-body2">
-                    {{
-                      service?.sucursal_cargo?.nombre ||
-                      service?.sucursalCargo?.nombre ||
-                      "-"
-                    }}
+                <div
+                  v-if="
+                    Array.isArray(service?.cargos) && service.cargos.length > 0
+                  "
+                  class="col-12"
+                >
+                  <div class="text-caption text-grey-7 q-mb-xs">
+                    Distribución de Cargos (Sucursal / Depto)
+                  </div>
+                  <div class="column q-gutter-y-xs">
+                    <div
+                      v-for="(cargo, cIdx) in service.cargos"
+                      :key="cargo.id || cIdx"
+                      class="row items-center justify-between bg-grey-1 q-px-sm q-py-xs rounded-borders"
+                    >
+                      <span class="text-body2">
+                        {{
+                          cargo.sucursal_cargo?.nombre ||
+                          cargo.sucursalCargo?.nombre ||
+                          "-"
+                        }}
+                        <template
+                          v-if="
+                            cargo.depto_cargo?.nombre ||
+                            cargo.deptoCargo?.nombre
+                          "
+                        >
+                          /
+                          {{
+                            cargo.depto_cargo?.nombre ||
+                            cargo.deptoCargo?.nombre
+                          }}
+                        </template>
+                      </span>
+                      <q-badge color="primary" class="text-weight-bold">
+                        {{ Number(Number(cargo.porcentaje || 0).toFixed(2)) }}%
+                      </q-badge>
+                    </div>
                   </div>
                 </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Departamento Cargo</div>
-                  <div class="text-body2">
-                    {{
-                      service?.departamento_cargo?.nombre ||
-                      service?.departamentoCargo?.nombre ||
-                      "-"
-                    }}
+                <template v-else>
+                  <div class="col-6">
+                    <div class="text-caption text-grey-7">Sucursal Cargo</div>
+                    <div class="text-body2">
+                      {{
+                        service?.sucursal_cargo?.nombre ||
+                        service?.sucursalCargo?.nombre ||
+                        "-"
+                      }}
+                    </div>
                   </div>
-                </div>
+                  <div class="col-6">
+                    <div class="text-caption text-grey-7">
+                      Departamento Cargo
+                    </div>
+                    <div class="text-body2">
+                      {{
+                        service?.departamento_cargo?.nombre ||
+                        service?.departamentoCargo?.nombre ||
+                        "-"
+                      }}
+                    </div>
+                  </div>
+                </template>
                 <div class="col-6">
                   <div class="text-caption text-grey-7">
                     Fecha Requerida
@@ -386,26 +430,70 @@
                     {{ service?.factura || "Sin factura" }}
                   </div>
                 </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Sucursal Cargo</div>
-                  <div class="text-body2">
-                    {{
-                      service?.sucursal_cargo?.nombre ||
-                      service?.sucursalCargo?.nombre ||
-                      "-"
-                    }}
+                <div
+                  v-if="
+                    Array.isArray(service?.cargos) && service.cargos.length > 0
+                  "
+                  class="col-12"
+                >
+                  <div class="text-caption text-grey-7 q-mb-xs">
+                    Distribución de Cargos (Sucursal / Depto)
+                  </div>
+                  <div class="column q-gutter-y-xs">
+                    <div
+                      v-for="(cargo, cIdx) in service.cargos"
+                      :key="cargo.id || cIdx"
+                      class="row items-center justify-between bg-grey-1 q-px-sm q-py-xs rounded-borders"
+                    >
+                      <span class="text-body2">
+                        {{
+                          cargo.sucursal_cargo?.nombre ||
+                          cargo.sucursalCargo?.nombre ||
+                          "-"
+                        }}
+                        <template
+                          v-if="
+                            cargo.depto_cargo?.nombre ||
+                            cargo.deptoCargo?.nombre
+                          "
+                        >
+                          /
+                          {{
+                            cargo.depto_cargo?.nombre ||
+                            cargo.deptoCargo?.nombre
+                          }}
+                        </template>
+                      </span>
+                      <q-badge color="primary" class="text-weight-bold">
+                        {{ Number(Number(cargo.porcentaje || 0).toFixed(2)) }}%
+                      </q-badge>
+                    </div>
                   </div>
                 </div>
-                <div class="col-6">
-                  <div class="text-caption text-grey-7">Departamento Cargo</div>
-                  <div class="text-body2">
-                    {{
-                      service?.departamento_cargo?.nombre ||
-                      service?.departamentoCargo?.nombre ||
-                      "-"
-                    }}
+                <template v-else>
+                  <div class="col-6">
+                    <div class="text-caption text-grey-7">Sucursal Cargo</div>
+                    <div class="text-body2">
+                      {{
+                        service?.sucursal_cargo?.nombre ||
+                        service?.sucursalCargo?.nombre ||
+                        "-"
+                      }}
+                    </div>
                   </div>
-                </div>
+                  <div class="col-6">
+                    <div class="text-caption text-grey-7">
+                      Departamento Cargo
+                    </div>
+                    <div class="text-body2">
+                      {{
+                        service?.departamento_cargo?.nombre ||
+                        service?.departamentoCargo?.nombre ||
+                        "-"
+                      }}
+                    </div>
+                  </div>
+                </template>
                 <div class="col-12">
                   <div class="text-caption text-grey-7">
                     Empleado Solicitante

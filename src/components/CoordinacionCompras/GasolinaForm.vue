@@ -60,7 +60,9 @@
                     </q-item-label>
                     <q-item-label caption>
                       Serie: {{ scope.opt.serie || "N/A" }} &bull; Sucursal:
-                      {{ scope.opt.sucursal?.nombre || "N/A" }}
+                      {{ getEntitySucursalNombre(scope.opt) || "N/A" }} &bull;
+                      Depto:
+                      {{ getEntityDepartamentoNombre(scope.opt) || "N/A" }}
                     </q-item-label>
                   </q-item-section>
                   <q-item-section side>
@@ -82,6 +84,14 @@
                 Último kilometraje registrado ({{
                   selectedVehicle.placas || "S/P"
                 }}):
+                <q-badge
+                  v-if="getEntityDepartamentoNombre(selectedVehicle)"
+                  color="primary"
+                  outline
+                  class="q-ml-xs"
+                >
+                  Depto: {{ getEntityDepartamentoNombre(selectedVehicle) }}
+                </q-badge>
               </div>
               <div class="text-subtitle2 text-weight-bolder">
                 {{
@@ -177,66 +187,69 @@
               :disable="!canChangeSolicitante"
             >
               <template v-slot:prepend>
-                <q-icon name="person" color="grey-7" />
+                <q-avatar
+                  v-if="selectedSolicitante"
+                  size="26px"
+                  color="grey-3"
+                  text-color="grey-7"
+                >
+                  <img
+                    v-if="getEmpleadoPicture(selectedSolicitante)"
+                    :src="getEmpleadoPicture(selectedSolicitante)"
+                    :alt="selectedSolicitante.nombreCompleto"
+                    style="object-fit: cover"
+                  />
+                  <q-icon v-else name="person" size="18px" />
+                </q-avatar>
+                <q-icon v-else name="person" color="grey-7" />
+              </template>
+              <template v-slot:option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section avatar>
+                    <q-avatar size="34px" color="grey-3" text-color="grey-7">
+                      <img
+                        v-if="getEmpleadoPicture(scope.opt)"
+                        :src="getEmpleadoPicture(scope.opt)"
+                        :alt="scope.opt.nombreCompleto"
+                        style="object-fit: cover"
+                      />
+                      <q-icon v-else name="person" size="20px" />
+                    </q-avatar>
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium">
+                      {{ scope.opt.nombreCompleto }}
+                    </q-item-label>
+                    <q-item-label
+                      v-if="
+                        getEntityDepartamentoNombre(scope.opt) ||
+                        getEntitySucursalNombre(scope.opt)
+                      "
+                      caption
+                    >
+                      {{
+                        [
+                          getEntityDepartamentoNombre(scope.opt),
+                          getEntitySucursalNombre(scope.opt),
+                        ]
+                          .filter(Boolean)
+                          .join(" • ")
+                      }}
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey">
+                    No se encontraron empleados
+                  </q-item-section>
+                </q-item>
               </template>
             </q-select>
           </div>
 
-          <!-- 5. Sucursal con Cargo -->
-          <div class="col-12 col-sm-6 col-md-4">
-            <q-select
-              v-model="formGasolina.suc_cargo_id"
-              :options="filteredSucursalesCargo"
-              label="Sucursal Cargo *"
-              option-value="id"
-              option-label="nombre"
-              emit-value
-              map-options
-              use-input
-              input-debounce="0"
-              @filter="filterSucursalesCargoFn"
-              outlined
-              dense
-              options-dense
-              clearable
-              bg-color="white"
-              :rules="[(val) => !!val || 'Seleccione la sucursal con cargo']"
-            >
-              <template v-slot:prepend>
-                <q-icon name="store" color="grey-7" />
-              </template>
-            </q-select>
-          </div>
-
-          <!-- 6. Departamento con Cargo -->
-          <div class="col-12 col-sm-6 col-md-4">
-            <q-select
-              v-model="formGasolina.depto_cargo_id"
-              :options="filteredDeptosCargo"
-              label="Departamento Cargo *"
-              option-value="id"
-              option-label="nombre"
-              emit-value
-              map-options
-              use-input
-              input-debounce="0"
-              @filter="filterDeptosCargoFn"
-              outlined
-              dense
-              options-dense
-              clearable
-              bg-color="white"
-              :rules="[
-                (val) => !!val || 'Seleccione el departamento con cargo',
-              ]"
-            >
-              <template v-slot:prepend>
-                <q-icon name="apartment" color="grey-7" />
-              </template>
-            </q-select>
-          </div>
-
-          <!-- 7. Fecha Requerida de Dispersión -->
+          <!-- 5. Fecha Requerida de Dispersión -->
           <div class="col-12 col-sm-6 col-md-4">
             <q-input
               v-model="formGasolina.fecha_requerida"
@@ -258,17 +271,23 @@
             </q-input>
           </div>
 
-          <!-- 8. URL del Recorrido (Google Maps) -->
-          <div class="col-12 col-sm-6 col-md-8">
+          <!-- 6. URL del Recorrido (Google Maps) -->
+          <div class="col-12 col-sm-6 col-md-4">
             <q-input
+              ref="recorridoUrlInput"
               v-model="formGasolina.recorrido_url"
               type="url"
-              label="URL del Recorrido (Google Maps) (Opcional)"
+              :label="
+                isRecorridoUrlRequired
+                  ? 'URL del Recorrido (Google Maps) * (Obligatorio para depto. Servicio)'
+                  : 'URL del Recorrido (Google Maps) (Opcional)'
+              "
               placeholder="Ej. https://maps.app.goo.gl/... o https://www.google.com/maps/dir/..."
               outlined
               dense
               clearable
               bg-color="white"
+              reactive-rules
               :rules="[validateRecorridoUrl]"
             >
               <template v-slot:prepend>
@@ -290,6 +309,282 @@
                 </q-btn>
               </template>
             </q-input>
+          </div>
+
+          <!-- 7. Distribución de Cargos (Sucursal y Departamento) -->
+          <div class="col-12">
+            <q-card
+              flat
+              bordered
+              class="bg-white"
+              :class="cargosError ? 'border-negative' : ''"
+            >
+              <q-card-section class="q-pa-sm">
+                <div
+                  class="row items-center justify-between q-mb-sm q-gutter-xs"
+                >
+                  <div
+                    class="text-subtitle2 text-weight-bold text-primary flex items-center"
+                  >
+                    <q-icon name="account_balance" size="18px" class="q-mr-xs" />
+                    Cargos (Sucursal / Departamento y Porcentaje) *
+                  </div>
+                  <div class="row items-center q-gutter-sm">
+                    <q-btn
+                      v-if="isAllSucursalesMode"
+                      unelevated
+                      no-caps
+                      size="sm"
+                      color="negative"
+                      text-color="white"
+                      icon="delete_sweep"
+                      label="Quitar todas"
+                      class="text-weight-bold q-px-md"
+                      @click="clearAllCargos"
+                    />
+                    <q-btn
+                      v-if="formGasolina.cargos.length > 1"
+                      unelevated
+                      no-caps
+                      size="sm"
+                      color="primary"
+                      text-color="white"
+                      icon="balance"
+                      label="Dividir equitativamente"
+                      class="text-weight-bold q-px-md"
+                      @click="repartirPorcentajesEquitativamente"
+                    />
+                    <q-badge
+                      v-if="formGasolina.cargos.length > 0"
+                      :color="isTotalPorcentajeValido ? 'positive' : 'negative'"
+                      class="q-px-sm q-py-xs text-weight-bold"
+                    >
+                      Total: {{ formatPorcentaje(totalPorcentajeCargos) }}%
+                      <span
+                        v-if="!isTotalPorcentajeValido"
+                        class="q-ml-xs"
+                      >
+                        ({{
+                          totalPorcentajeCargos < 100
+                            ? `Falta ${formatPorcentaje(
+                                100 - totalPorcentajeCargos
+                              )}%`
+                            : `Excede ${formatPorcentaje(
+                                totalPorcentajeCargos - 100
+                              )}%`
+                        }})
+                      </span>
+                    </q-badge>
+                  </div>
+                </div>
+
+                <!-- Selector para agregar cargo -->
+                <div class="row q-col-gutter-sm items-center">
+                  <div class="col-12 col-sm-5">
+                    <q-select
+                      v-model="cargoDraft.sucursal_id"
+                      :options="filteredSucursalesCargo"
+                      label="Sucursal Cargo"
+                      option-value="id"
+                      option-label="nombre"
+                      emit-value
+                      map-options
+                      use-input
+                      input-debounce="0"
+                      @filter="filterSucursalesCargoFn"
+                      @update:model-value="onDraftSucursalChange"
+                      outlined
+                      dense
+                      options-dense
+                      clearable
+                      bg-color="white"
+                    >
+                      <template v-slot:prepend>
+                        <q-icon
+                          :name="isDraftTodasSucursales ? 'domain' : 'store'"
+                          :color="isDraftTodasSucursales ? 'primary' : 'grey-7'"
+                        />
+                      </template>
+                      <template v-slot:option="scope">
+                        <q-item v-bind="scope.itemProps">
+                          <q-item-section avatar style="min-width: 28px">
+                            <q-icon
+                              :name="
+                                scope.opt.id === TODAS_SUCURSALES_VALUE
+                                  ? 'domain'
+                                  : 'store'
+                              "
+                              :color="
+                                scope.opt.id === TODAS_SUCURSALES_VALUE
+                                  ? 'primary'
+                                  : 'grey-7'
+                              "
+                              size="18px"
+                            />
+                          </q-item-section>
+                          <q-item-section>
+                            <q-item-label
+                              :class="
+                                scope.opt.id === TODAS_SUCURSALES_VALUE
+                                  ? 'text-weight-bold text-primary'
+                                  : ''
+                              "
+                            >
+                              {{ scope.opt.nombre }}
+                            </q-item-label>
+                            <q-item-label
+                              v-if="scope.opt.id === TODAS_SUCURSALES_VALUE"
+                              caption
+                            >
+                              Aplica a todas las sucursales sin departamento
+                            </q-item-label>
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                  </div>
+
+                  <div class="col-12 col-sm-5">
+                    <q-select
+                      v-model="cargoDraft.depto_id"
+                      :options="filteredDeptosCargo"
+                      :label="
+                        isDraftTodasSucursales
+                          ? 'Sin departamento (Todas las Sucursales)'
+                          : cargoDraft.sucursal_id
+                          ? 'Departamento Cargo *'
+                          : 'Seleccione primero una sucursal'
+                      "
+                      option-value="id"
+                      option-label="nombre"
+                      emit-value
+                      map-options
+                      use-input
+                      input-debounce="0"
+                      @filter="filterDeptosCargoFn"
+                      :disable="
+                        !cargoDraft.sucursal_id || isDraftTodasSucursales
+                      "
+                      outlined
+                      dense
+                      options-dense
+                      clearable
+                      bg-color="white"
+                    >
+                      <template v-slot:prepend>
+                        <q-icon name="apartment" color="grey-7" />
+                      </template>
+                      <template v-slot:no-option>
+                        <q-item>
+                          <q-item-section class="text-grey">
+                            No hay departamentos registrados para esta sucursal
+                          </q-item-section>
+                        </q-item>
+                      </template>
+                    </q-select>
+                  </div>
+
+                  <div class="col-12 col-sm-2">
+                    <q-btn
+                      unelevated
+                      color="primary"
+                      icon="add"
+                      label="Agregar"
+                      class="full-width"
+                      :disable="!canAddCargo"
+                      @click="addCargoItem"
+                    />
+                  </div>
+                </div>
+
+                <!-- Lista de cargos agregados -->
+                <div
+                  v-if="formGasolina.cargos.length > 0"
+                  class="q-mt-sm column q-gutter-xs"
+                >
+                  <div
+                    v-for="(cargo, idx) in formGasolina.cargos"
+                    :key="`${cargo.sucursal_id}-${cargo.depto_id ?? 'all'}`"
+                    class="row items-center justify-between q-pa-xs q-px-sm bg-grey-1 rounded-borders"
+                    style="border: 1px solid #e0e0e0"
+                  >
+                    <div class="col-12 col-sm-7 row items-center q-gutter-xs">
+                      <q-badge color="primary" outline class="text-weight-bold">
+                        #{{ idx + 1 }}
+                      </q-badge>
+                      <q-icon name="store" size="16px" color="grey-7" />
+                      <span class="text-weight-medium text-grey-9">
+                        {{ getCargoSucursalNombre(cargo) }}
+                      </span>
+                      <template v-if="cargo.depto_id">
+                        <span class="text-grey-6">/</span>
+                        <q-icon name="apartment" size="16px" color="grey-7" />
+                        <span class="text-grey-8">
+                          {{ getCargoDeptoNombre(cargo) }}
+                        </span>
+                      </template>
+                      <q-badge
+                        v-else
+                        color="blue-grey-2"
+                        text-color="blue-grey-9"
+                        class="text-caption"
+                      >
+                        Sin departamento
+                      </q-badge>
+                    </div>
+
+                    <div
+                      class="col-12 col-sm-5 row items-center justify-end q-gutter-xs q-mt-xs q-mt-sm-none"
+                    >
+                      <q-input
+                        v-model.number="cargo.porcentaje"
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        max="100"
+                        suffix="%"
+                        label="Porcentaje"
+                        outlined
+                        dense
+                        bg-color="white"
+                        style="width: 130px"
+                        :readonly="formGasolina.cargos.length === 1"
+                        @update:model-value="onCargoPorcentajeInput"
+                      />
+                      <q-btn
+                        v-if="!isAllSucursalesMode"
+                        flat
+                        round
+                        dense
+                        color="negative"
+                        icon="delete"
+                        @click="removeCargoItem(idx)"
+                      >
+                        <q-tooltip>Quitar cargo</q-tooltip>
+                      </q-btn>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  v-else
+                  class="q-mt-sm q-pa-sm rounded-borders bg-grey-1 text-caption text-grey-7 text-center"
+                  style="border: 1px dashed #bdbdbd"
+                >
+                  Seleccione una sucursal y un departamento y haga clic en
+                  <strong>Agregar</strong>. Si solo agrega uno, se asignará el
+                  <strong>100%</strong> automáticamente.
+                </div>
+
+                <div
+                  v-if="cargosError"
+                  class="text-negative text-caption q-mt-xs flex items-center"
+                >
+                  <q-icon name="error" size="16px" class="q-mr-xs" />
+                  {{ cargosError }}
+                </div>
+              </q-card-section>
+            </q-card>
           </div>
 
           <!-- 9. Foto del Kilometraje Real (PNG o JPG) -->
@@ -361,7 +656,7 @@
               v-model="formGasolina.notificados_ids"
               :options="filteredEmpleadosNotificables"
               label="Notificar también a otros empleados (Opcional)"
-              hint="Solo se muestran empleados con correo institucional registrado"
+              hint="Los encargados de sucursal/depto se agregan automáticamente abajo"
               option-value="id"
               :option-label="
                 (e) =>
@@ -388,7 +683,15 @@
               <template v-slot:option="scope">
                 <q-item v-bind="scope.itemProps">
                   <q-item-section avatar>
-                    <q-icon name="person" color="primary" size="20px" />
+                    <q-avatar size="30px" color="grey-3" text-color="grey-7">
+                      <img
+                        v-if="getEmpleadoPicture(scope.opt)"
+                        :src="getEmpleadoPicture(scope.opt)"
+                        :alt="scope.opt.nombreCompleto"
+                        style="object-fit: cover"
+                      />
+                      <q-icon v-else name="person" size="18px" />
+                    </q-avatar>
                   </q-item-section>
                   <q-item-section>
                     <q-item-label class="text-weight-medium">
@@ -401,6 +704,102 @@
                 </q-item>
               </template>
             </q-select>
+          </div>
+
+          <!-- Lista de Notificados (Automáticos + Adicionales) -->
+          <div class="col-12">
+            <q-card flat bordered class="bg-white">
+              <q-card-section class="q-pa-sm">
+                <div class="row items-center justify-between q-mb-xs">
+                  <div
+                    class="text-subtitle2 text-weight-bold text-primary flex items-center"
+                  >
+                    <q-icon
+                      name="notifications_active"
+                      size="18px"
+                      class="q-mr-xs"
+                    />
+                    Lista de Notificados
+                  </div>
+                  <q-badge
+                    :color="
+                      allNotificadosPreview.length > 0 ? 'primary' : 'grey-6'
+                    "
+                    class="q-px-sm q-py-xs text-weight-bold"
+                  >
+                    {{ allNotificadosPreview.length }}
+                    {{
+                      allNotificadosPreview.length === 1
+                        ? "notificado"
+                        : "notificados"
+                    }}
+                  </q-badge>
+                </div>
+
+                <div
+                  v-if="allNotificadosPreview.length > 0"
+                  class="column q-gutter-xs"
+                >
+                  <div
+                    v-for="item in allNotificadosPreview"
+                    :key="item.id"
+                    class="row items-center justify-between q-pa-xs q-px-sm bg-grey-1 rounded-borders"
+                    style="border: 1px solid #e0e0e0"
+                  >
+                    <div class="row items-center q-gutter-x-sm">
+                      <q-avatar size="30px" color="grey-3" text-color="grey-7">
+                        <img
+                          v-if="item.picture"
+                          :src="item.picture"
+                          :alt="item.nombreCompleto"
+                          style="object-fit: cover"
+                        />
+                        <q-icon v-else name="person" size="18px" />
+                      </q-avatar>
+                      <div>
+                        <div
+                          class="text-caption text-weight-bold text-grey-9"
+                        >
+                          {{ item.nombreCompleto }}
+                        </div>
+                        <div class="text-caption text-grey-7">
+                          <span v-if="item.correo_institucional">
+                            {{ item.correo_institucional }}
+                          </span>
+                          <span v-else class="text-warning text-weight-medium">
+                            Sin correo institucional registrado
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      class="row items-center q-gutter-xs justify-end q-mt-xs q-mt-sm-none"
+                    >
+                      <q-badge
+                        v-for="(motivo, mIdx) in item.motivos"
+                        :key="mIdx"
+                        :color="
+                          motivo === 'Adicional' ? 'teal-7' : 'blue-grey-7'
+                        "
+                        outline
+                        class="text-caption"
+                      >
+                        {{ motivo }}
+                      </q-badge>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  v-else
+                  class="q-pa-xs text-caption text-grey-6 text-center"
+                >
+                  Al seleccionar solicitante y agregar cargos, aquí aparecerán
+                  los encargados que serán notificados automáticamente.
+                </div>
+              </q-card-section>
+            </q-card>
           </div>
 
           <!-- 11. Notas / Observaciones -->
@@ -948,6 +1347,7 @@ const emit = defineEmits(["close-request", "checklist-completed"]);
 const authStore = useAuthStore();
 const $q = useQuasar();
 const myForm = ref(null);
+const recorridoUrlInput = ref(null);
 const fotoFile = ref(null);
 const fotoPreviewUrl = ref(null);
 const showPreviewDialog = ref(false);
@@ -1085,11 +1485,16 @@ const formGasolina = ref({
   remove_foto_km: false,
   notas: "",
   solicitado_por: null,
-  suc_cargo_id: null,
-  depto_cargo_id: null,
+  cargos: [],
   estatus_id: null,
   notificados_ids: [],
 });
+
+const cargoDraft = ref({
+  sucursal_id: null,
+  depto_id: null,
+});
+const cargosError = ref("");
 
 const onFotoRejected = () => {
   $q.notify({
@@ -1239,8 +1644,186 @@ const isValidHttpUrl = (val) => {
   }
 };
 
+const normalizeText = (val) =>
+  String(val || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+const getDepartamentoNombreById = (deptoId) => {
+  if (!deptoId) return "";
+  const targetId = Number(deptoId);
+  const sources = [props.catalogs?.departamentos || []];
+  for (const list of sources) {
+    const found = list.find((d) => d && Number(d.id) === targetId);
+    if (found?.nombre) return found.nombre;
+  }
+  return "";
+};
+
+const getEntityDepartamentoNombre = (entity) => {
+  if (!entity || typeof entity !== "object") return "";
+  if (typeof entity.departamento === "string" && entity.departamento.trim()) {
+    return entity.departamento;
+  }
+  if (entity.departamento?.nombre) {
+    return entity.departamento.nombre;
+  }
+  if (entity.departamento_nombre) {
+    return entity.departamento_nombre;
+  }
+  const deptoId = entity.departamento_id || entity.departamento?.id;
+  if (deptoId) {
+    return getDepartamentoNombreById(deptoId);
+  }
+  return "";
+};
+
+const getSucursalNombreById = (sucId) => {
+  if (!sucId) return "";
+  const targetId = Number(sucId);
+  const sources = [props.catalogs?.sucursales || []];
+  for (const list of sources) {
+    const found = list.find((s) => s && Number(s.id) === targetId);
+    if (found?.nombre) return found.nombre;
+  }
+  return "";
+};
+
+const getEntitySucursalNombre = (entity) => {
+  if (!entity || typeof entity !== "object") return "";
+  if (typeof entity.sucursal === "string" && entity.sucursal.trim()) {
+    return entity.sucursal;
+  }
+  if (entity.sucursal?.nombre) {
+    return entity.sucursal.nombre;
+  }
+  if (entity.sucursal_nombre) {
+    return entity.sucursal_nombre;
+  }
+  const sucId = entity.sucursal_id || entity.sucursal?.id;
+  if (sucId) {
+    return getSucursalNombreById(sucId);
+  }
+  return "";
+};
+
+const getEmpleadoPicture = (emp) => {
+  if (!emp || typeof emp !== "object") return null;
+  const direct =
+    emp.picture ||
+    emp.picture_url ||
+    emp.foto_url ||
+    emp.foto ||
+    emp.avatar ||
+    null;
+  if (direct) return direct;
+
+  const empId = Number(emp.id || 0);
+  if (!empId) return null;
+
+  if (
+    props.orden?.solicitante &&
+    Number(props.orden.solicitante.id) === empId &&
+    props.orden.solicitante.picture
+  ) {
+    return props.orden.solicitante.picture;
+  }
+
+  if (
+    authStore.authUser?.empleado &&
+    Number(authStore.authUser.empleado.id) === empId &&
+    authStore.authUser.empleado.picture
+  ) {
+    return authStore.authUser.empleado.picture;
+  }
+
+  return null;
+};
+
+const selectedSolicitante = computed(() => {
+  const solId = formGasolina.value.solicitado_por;
+  if (!solId) return null;
+  const targetId = Number(solId);
+  return (
+    (props.catalogs?.empleados || []).find(
+      (e) => e && Number(e.id) === targetId
+    ) ||
+    (props.orden?.solicitante && Number(props.orden.solicitante.id) === targetId
+      ? props.orden.solicitante
+      : null) ||
+    (authStore.authUser?.empleado &&
+    Number(authStore.authUser.empleado.id) === targetId
+      ? authStore.authUser.empleado
+      : null)
+  );
+});
+
+const isDepartamentoServicio = (entity) => {
+  return normalizeText(getEntityDepartamentoNombre(entity)) === "servicio";
+};
+
+const isSolicitanteDeptoServicio = computed(() => {
+  const solId = formGasolina.value.solicitado_por;
+  if (!solId) return false;
+  const targetId = Number(solId);
+
+  const candidates = [
+    (props.catalogs?.empleados || []).find(
+      (e) => e && Number(e.id) === targetId
+    ),
+    props.orden?.solicitante && Number(props.orden.solicitante.id) === targetId
+      ? props.orden.solicitante
+      : null,
+    authStore.authUser?.empleado &&
+    Number(authStore.authUser.empleado.id) === targetId
+      ? authStore.authUser.empleado
+      : null,
+  ].filter(Boolean);
+
+  return candidates.some((emp) => isDepartamentoServicio(emp));
+});
+
+const isVehicleDeptoServicio = computed(() => {
+  const vehId = formGasolina.value.vehicle_id;
+  if (!vehId) return false;
+  const targetId = Number(vehId);
+
+  const candidates = [
+    selectedVehicle.value,
+    (props.allowedVehicles || []).find((v) => v && Number(v.id) === targetId),
+    (props.catalogs?.vehicles || []).find(
+      (v) => v && Number(v.id) === targetId
+    ),
+    (authAssignedVehicles.value || []).find(
+      (v) => v && Number(v.id) === targetId
+    ),
+    props.orden?.vehicle && Number(props.orden.vehicle.id) === targetId
+      ? props.orden.vehicle
+      : null,
+  ].filter(Boolean);
+
+  return candidates.some((veh) => isDepartamentoServicio(veh));
+});
+
+const isRecorridoUrlRequired = computed(() => {
+  return isSolicitanteDeptoServicio.value || isVehicleDeptoServicio.value;
+});
+
+watch(isRecorridoUrlRequired, (required) => {
+  if (!required) {
+    nextTick(() => {
+      recorridoUrlInput.value?.resetValidation();
+    });
+  }
+});
+
 const validateRecorridoUrl = (val) => {
   if (!val || !String(val).trim()) {
+    if (isRecorridoUrlRequired.value) {
+      return "La URL del recorrido en Google Maps es obligatoria cuando el solicitante o la unidad pertenecen al departamento de Servicio";
+    }
     return true;
   }
   if (!isValidHttpUrl(val)) {
@@ -1259,6 +1842,139 @@ const validateFotoKm = () => {
   }
   return "La foto del kilometraje real es obligatoria";
 };
+
+const resolveEmpleadoInfo = (empId, fallbackObj = null) => {
+  const id = Number(empId || fallbackObj?.id || 0);
+  const fromCatalog = id
+    ? (props.catalogs?.empleados || []).find((e) => e && Number(e.id) === id)
+    : null;
+  const src = fromCatalog || fallbackObj || {};
+  const nombre =
+    src.nombreCompleto ||
+    fallbackObj?.nombreCompleto ||
+    [src.nombre, src.apellido_paterno, src.apellido_materno]
+      .filter(Boolean)
+      .join(" ") ||
+    `Empleado #${id}`;
+  const correo =
+    src.correo_institucional || fallbackObj?.correo_institucional || "";
+  const picture =
+    getEmpleadoPicture(src) || getEmpleadoPicture(fallbackObj) || null;
+  return {
+    id,
+    nombreCompleto: nombre,
+    correo_institucional: correo,
+    picture,
+  };
+};
+
+const autoNotificadosList = computed(() => {
+  const map = new Map();
+
+  const addAuto = (empId, empObj, motivo) => {
+    const id = Number(empId || empObj?.id || 0);
+    if (!id) return;
+    if (!map.has(id)) {
+      map.set(id, {
+        ...resolveEmpleadoInfo(id, empObj),
+        motivos: [motivo],
+      });
+    } else {
+      const existing = map.get(id);
+      if (!existing.motivos.includes(motivo)) {
+        existing.motivos.push(motivo);
+      }
+    }
+  };
+
+  // 1. Encargado de cada sucursal cargo y de cada depto cargo en esa sucursal
+  const sucursalesCatalog = props.catalogs?.sucursales_cargo || [];
+  (formGasolina.value.cargos || []).forEach((cargo) => {
+    const sucId = Number(cargo.sucursal_id || 0);
+    const deptoId = Number(cargo.depto_id || 0);
+
+    const sucObj = sucursalesCatalog.find((s) => s && Number(s.id) === sucId);
+    if (sucObj && (sucObj.encargado_id || sucObj.encargado?.id)) {
+      addAuto(
+        sucObj.encargado_id || sucObj.encargado?.id,
+        sucObj.encargado || null,
+        `Encargado Sucursal (${sucObj.nombre || getCargoSucursalNombre(cargo)})`
+      );
+    }
+
+    if (deptoId) {
+      const deptosSuc = getDeptosForSucursalCargo(sucId);
+      const deptoObj =
+        deptosSuc.find((d) => d && Number(d.id) === deptoId) ||
+        (props.catalogs?.deptos_cargo || []).find(
+          (d) => d && Number(d.id) === deptoId
+        );
+      if (deptoObj && (deptoObj.encargado_id || deptoObj.encargado?.id)) {
+        const sucLabel = sucObj?.nombre || getCargoSucursalNombre(cargo);
+        const depLabel = deptoObj.nombre || getCargoDeptoNombre(cargo);
+        addAuto(
+          deptoObj.encargado_id || deptoObj.encargado?.id,
+          deptoObj.encargado || null,
+          `Encargado Depto (${depLabel} - ${sucLabel})`
+        );
+      }
+    }
+  });
+
+  // 2. Encargado de la sucursal del solicitante (buscada en CargoASucursales)
+  if (selectedSolicitante.value) {
+    const solSucNombre = getEntitySucursalNombre(selectedSolicitante.value);
+    const normSolSuc = normalizeText(solSucNombre);
+    if (normSolSuc) {
+      const matchedSuc = sucursalesCatalog.find(
+        (s) => s && normalizeText(s.nombre) === normSolSuc
+      );
+      if (matchedSuc && (matchedSuc.encargado_id || matchedSuc.encargado?.id)) {
+        addAuto(
+          matchedSuc.encargado_id || matchedSuc.encargado?.id,
+          matchedSuc.encargado || null,
+          `Encargado Sucursal Solicitante (${matchedSuc.nombre})`
+        );
+      }
+    }
+  }
+
+  return Array.from(map.values());
+});
+
+const autoNotificadosIds = computed(() =>
+  autoNotificadosList.value.map((n) => Number(n.id)).filter(Boolean)
+);
+
+const allNotificadosPreview = computed(() => {
+  const map = new Map();
+  autoNotificadosList.value.forEach((item) => {
+    map.set(item.id, {
+      ...item,
+      motivos: [...item.motivos],
+    });
+  });
+
+  const manualIds = Array.isArray(formGasolina.value.notificados_ids)
+    ? formGasolina.value.notificados_ids.map(Number).filter(Boolean)
+    : [];
+
+  manualIds.forEach((id) => {
+    if (map.has(id)) {
+      const existing = map.get(id);
+      if (!existing.motivos.includes("Adicional")) {
+        existing.motivos.push("Adicional");
+      }
+    } else {
+      map.set(id, {
+        ...resolveEmpleadoInfo(id),
+        motivos: ["Adicional"],
+      });
+    }
+  });
+
+  return Array.from(map.values());
+});
 
 const hasNotificados = computed(() => {
   return (
@@ -1295,7 +2011,9 @@ const filterVehiclesFn = (val, update) => {
       (v) =>
         (v.placas && v.placas.toLowerCase().includes(q)) ||
         (v.serie && v.serie.toLowerCase().includes(q)) ||
-        getVehicleNombre(v).toLowerCase().includes(q)
+        getVehicleNombre(v).toLowerCase().includes(q) ||
+        getEntityDepartamentoNombre(v).toLowerCase().includes(q) ||
+        getEntitySucursalNombre(v).toLowerCase().includes(q)
     );
   });
 };
@@ -1312,9 +2030,11 @@ const filterEmpleadosFn = (val, update) => {
     const q = val.toLowerCase();
     filteredEmpleados.value = baseList.filter((e) => {
       const nombre = (
-        e.nombreCompleto || `${e.nombre} ${e.apellido_paterno}`
+        e.nombreCompleto || `${e.nombre || ""} ${e.apellido_paterno || ""}`
       ).toLowerCase();
-      return nombre.includes(q);
+      const depto = getEntityDepartamentoNombre(e).toLowerCase();
+      const suc = getEntitySucursalNombre(e).toLowerCase();
+      return nombre.includes(q) || depto.includes(q) || suc.includes(q);
     });
   });
 };
@@ -1339,8 +2059,243 @@ const filterEmpleadosNotificablesFn = (val, update) => {
   });
 };
 
+const getDeptosForSucursalCargo = (sucursalId) => {
+  if (!sucursalId) return [];
+  const targetId = Number(sucursalId);
+  const sucObj = (props.catalogs?.sucursales_cargo || []).find(
+    (s) => s && Number(s.id) === targetId
+  );
+  if (Array.isArray(sucObj?.deptos) && sucObj.deptos.length > 0) {
+    return sucObj.deptos;
+  }
+  return (props.catalogs?.deptos_cargo || []).filter(
+    (d) => d && Number(d.sucursal_cargo_id) === targetId
+  );
+};
+
+const getCargoSucursalNombre = (cargo) => {
+  if (!cargo) return "-";
+  if (cargo.sucursal_nombre) return cargo.sucursal_nombre;
+  if (cargo.sucursal_cargo?.nombre) return cargo.sucursal_cargo.nombre;
+  if (cargo.sucursalCargo?.nombre) return cargo.sucursalCargo.nombre;
+  const found = (props.catalogs?.sucursales_cargo || []).find(
+    (s) => s && Number(s.id) === Number(cargo.sucursal_id)
+  );
+  return found?.nombre || `Sucursal #${cargo.sucursal_id}`;
+};
+
+const getCargoDeptoNombre = (cargo) => {
+  if (!cargo) return "-";
+  if (cargo.depto_nombre) return cargo.depto_nombre;
+  if (cargo.depto_cargo?.nombre) return cargo.depto_cargo.nombre;
+  if (cargo.deptoCargo?.nombre) return cargo.deptoCargo.nombre;
+  const deptos = getDeptosForSucursalCargo(cargo.sucursal_id);
+  const found =
+    deptos.find((d) => d && Number(d.id) === Number(cargo.depto_id)) ||
+    (props.catalogs?.deptos_cargo || []).find(
+      (d) => d && Number(d.id) === Number(cargo.depto_id)
+    );
+  return found?.nombre || `Depto #${cargo.depto_id}`;
+};
+
+const formatPorcentaje = (val) => {
+  const num = Number(val || 0);
+  if (isNaN(num)) return "0";
+  return Number(num.toFixed(2)).toString();
+};
+
+const totalPorcentajeCargos = computed(() => {
+  return formGasolina.value.cargos.reduce((acc, item) => {
+    const val = Number(item.porcentaje);
+    return acc + (isNaN(val) ? 0 : val);
+  }, 0);
+});
+
+const isTotalPorcentajeValido = computed(() => {
+  if (formGasolina.value.cargos.length === 0) return false;
+  return Math.abs(totalPorcentajeCargos.value - 100) <= 0.01;
+});
+
+const repartirPorcentajesEquitativamente = () => {
+  const count = formGasolina.value.cargos.length;
+  if (count === 0) return;
+  if (count === 1) {
+    formGasolina.value.cargos[0].porcentaje = 100;
+    cargosError.value = "";
+    return;
+  }
+  const base = Math.floor((100 / count) * 100) / 100;
+  let acumulado = 0;
+  formGasolina.value.cargos.forEach((cargo, idx) => {
+    if (idx === count - 1) {
+      cargo.porcentaje = Number((100 - acumulado).toFixed(2));
+    } else {
+      cargo.porcentaje = base;
+      acumulado = Number((acumulado + base).toFixed(2));
+    }
+  });
+  cargosError.value = "";
+};
+
+const TODAS_SUCURSALES_VALUE = "__TODAS_LAS_SUCURSALES__";
+const TODAS_SUCURSALES_OPTION = {
+  id: TODAS_SUCURSALES_VALUE,
+  nombre: "Todas las Sucursales",
+};
+
+const getSucursalesCargoOptions = () => {
+  const list = props.catalogs?.sucursales_cargo || [];
+  return [TODAS_SUCURSALES_OPTION, ...list];
+};
+
+const isDraftTodasSucursales = computed(
+  () => cargoDraft.value.sucursal_id === TODAS_SUCURSALES_VALUE
+);
+
+const isAllSucursalesMode = computed(() => {
+  const list = formGasolina.value.cargos;
+  return (
+    Array.isArray(list) &&
+    list.length > 0 &&
+    list.every((c) => !c.depto_id)
+  );
+});
+
+const canAddCargo = computed(() => {
+  if (isDraftTodasSucursales.value) {
+    return (props.catalogs?.sucursales_cargo || []).length > 0;
+  }
+  return Boolean(cargoDraft.value.sucursal_id) && Boolean(cargoDraft.value.depto_id);
+});
+
+const clearAllCargos = () => {
+  formGasolina.value.cargos = [];
+  if (isDraftTodasSucursales.value) {
+    cargoDraft.value.sucursal_id = null;
+  }
+  cargoDraft.value.depto_id = null;
+  cargosError.value = "";
+};
+
+const selectAllSucursalesCargos = () => {
+  const allSucs = props.catalogs?.sucursales_cargo || [];
+  if (allSucs.length === 0) return;
+
+  formGasolina.value.cargos = allSucs.map((s) => ({
+    sucursal_id: Number(s.id),
+    depto_id: null,
+    sucursal_nombre: s.nombre || "",
+    depto_nombre: "",
+    porcentaje: 0,
+  }));
+  repartirPorcentajesEquitativamente();
+  cargosError.value = "";
+};
+
+const onDraftSucursalChange = (newSucId) => {
+  cargoDraft.value.depto_id = null;
+  if (newSucId === TODAS_SUCURSALES_VALUE) {
+    filteredDeptosCargo.value = [];
+    selectAllSucursalesCargos();
+    return;
+  }
+  filteredDeptosCargo.value = getDeptosForSucursalCargo(newSucId);
+};
+
+const addCargoItem = () => {
+  if (isDraftTodasSucursales.value) {
+    selectAllSucursalesCargos();
+    return;
+  }
+
+  const sucId = Number(cargoDraft.value.sucursal_id || 0);
+  const deptoId = Number(cargoDraft.value.depto_id || 0);
+  if (!sucId || !deptoId) return;
+
+  // Si antes estaba en modo "Todas las Sucursales" (sin depto), limpiar para pasar a cargos específicos
+  if (isAllSucursalesMode.value) {
+    formGasolina.value.cargos = [];
+  }
+
+  const exists = formGasolina.value.cargos.some(
+    (c) => Number(c.sucursal_id) === sucId && Number(c.depto_id) === deptoId
+  );
+  if (exists) {
+    $q.notify({
+      type: "warning",
+      message: "Esa sucursal y departamento ya fueron agregados a los cargos.",
+      position: "top",
+    });
+    return;
+  }
+
+  const sucObj = (props.catalogs?.sucursales_cargo || []).find(
+    (s) => s && Number(s.id) === sucId
+  );
+  const deptoObj = getDeptosForSucursalCargo(sucId).find(
+    (d) => d && Number(d.id) === deptoId
+  );
+
+  formGasolina.value.cargos.push({
+    sucursal_id: sucId,
+    depto_id: deptoId,
+    sucursal_nombre: sucObj?.nombre || "",
+    depto_nombre: deptoObj?.nombre || "",
+    porcentaje: 100,
+  });
+
+  repartirPorcentajesEquitativamente();
+  cargoDraft.value.depto_id = null;
+  cargosError.value = "";
+};
+
+const removeCargoItem = (idx) => {
+  formGasolina.value.cargos.splice(idx, 1);
+  if (formGasolina.value.cargos.length === 1) {
+    formGasolina.value.cargos[0].porcentaje = 100;
+  }
+  cargosError.value = "";
+};
+
+const onCargoPorcentajeInput = () => {
+  if (formGasolina.value.cargos.length === 1) {
+    formGasolina.value.cargos[0].porcentaje = 100;
+  }
+  if (cargosError.value) {
+    validateCargos();
+  }
+};
+
+const validateCargos = () => {
+  const list = formGasolina.value.cargos;
+  if (!Array.isArray(list) || list.length === 0) {
+    cargosError.value =
+      "Debe agregar al menos una sucursal y departamento con cargo.";
+    return false;
+  }
+  for (let i = 0; i < list.length; i++) {
+    const pct = Number(list[i].porcentaje);
+    if (isNaN(pct) || pct <= 0 || pct > 100) {
+      cargosError.value =
+        "Todos los cargos deben tener un porcentaje mayor a 0 y menor o igual a 100.";
+      return false;
+    }
+  }
+  if (list.length === 1 && Math.abs(Number(list[0].porcentaje) - 100) > 0.01) {
+    list[0].porcentaje = 100;
+  }
+  if (Math.abs(totalPorcentajeCargos.value - 100) > 0.01) {
+    cargosError.value = `La suma de los porcentajes debe ser exactamente 100% (actualmente suma ${formatPorcentaje(
+      totalPorcentajeCargos.value
+    )}%).`;
+    return false;
+  }
+  cargosError.value = "";
+  return true;
+};
+
 const filterSucursalesCargoFn = (val, update) => {
-  const baseList = props.catalogs?.sucursales_cargo || [];
+  const baseList = getSucursalesCargoOptions();
   if (val === "") {
     update(() => {
       filteredSucursalesCargo.value = baseList;
@@ -1356,7 +2311,7 @@ const filterSucursalesCargoFn = (val, update) => {
 };
 
 const filterDeptosCargoFn = (val, update) => {
-  const baseList = props.catalogs?.deptos_cargo || [];
+  const baseList = getDeptosForSucursalCargo(cargoDraft.value.sucursal_id);
   if (val === "") {
     update(() => {
       filteredDeptosCargo.value = baseList;
@@ -1397,8 +2352,28 @@ const initForm = () => {
       remove_foto_km: false,
       notas: ord.notas || "",
       solicitado_por: ord.solicitado_por || ord.solicitante_id || null,
-      suc_cargo_id: ord.suc_cargo_id || null,
-      depto_cargo_id: ord.depto_cargo_id || null,
+      cargos: Array.isArray(ord.cargos)
+        ? ord.cargos
+            .map((c) => {
+              const deptoIdRaw =
+                c.depto_id || c.depto_cargo?.id || c.deptoCargo?.id || null;
+              return {
+                sucursal_id: Number(
+                  c.sucursal_id ||
+                    c.sucursal_cargo?.id ||
+                    c.sucursalCargo?.id ||
+                    0
+                ),
+                depto_id: deptoIdRaw ? Number(deptoIdRaw) : null,
+                sucursal_nombre:
+                  c.sucursal_cargo?.nombre || c.sucursalCargo?.nombre || "",
+                depto_nombre:
+                  c.depto_cargo?.nombre || c.deptoCargo?.nombre || "",
+                porcentaje: Number(c.porcentaje || 0),
+              };
+            })
+            .filter((c) => c.sucursal_id)
+        : [],
       estatus_id: ord.estatus_id || null,
       notificados_ids: Array.isArray(ord.notificados)
         ? ord.notificados
@@ -1406,6 +2381,15 @@ const initForm = () => {
             .filter(Boolean)
         : [],
     };
+    const loadedNotificados = Array.isArray(ord.notificados)
+      ? ord.notificados
+          .map((n) => Number(n.notificado_id || n.notificado?.id || n.id))
+          .filter(Boolean)
+      : [];
+    const autoIdsSet = new Set(autoNotificadosIds.value);
+    formGasolina.value.notificados_ids = loadedNotificados.filter(
+      (id) => !autoIdsSet.has(id)
+    );
     fotoFile.value = null;
     fotoPreviewUrl.value = ord.foto_km_url || null;
   } else {
@@ -1428,8 +2412,7 @@ const initForm = () => {
       remove_foto_km: false,
       notas: "",
       solicitado_por: defaultSolId ? Number(defaultSolId) : null,
-      suc_cargo_id: null,
-      depto_cargo_id: null,
+      cargos: [],
       estatus_id: null,
       notificados_ids: [],
     };
@@ -1437,12 +2420,17 @@ const initForm = () => {
     fotoPreviewUrl.value = null;
   }
 
+  cargoDraft.value = {
+    sucursal_id: isAllSucursalesMode.value ? TODAS_SUCURSALES_VALUE : null,
+    depto_id: null,
+  };
+  cargosError.value = "";
   filteredVehicles.value =
     props.allowedVehicles || props.catalogs?.vehicles || [];
   filteredEmpleados.value = props.catalogs?.empleados || [];
   filteredEmpleadosNotificables.value = empleadosConCorreo.value;
-  filteredSucursalesCargo.value = props.catalogs?.sucursales_cargo || [];
-  filteredDeptosCargo.value = props.catalogs?.deptos_cargo || [];
+  filteredSucursalesCargo.value = getSucursalesCargoOptions();
+  filteredDeptosCargo.value = [];
 };
 
 const shouldCheckChecklistForVehicle = (vehId) => {
@@ -1807,8 +2795,10 @@ watch(
       filteredVehicles.value = props.allowedVehicles || cats.vehicles || [];
       filteredEmpleados.value = cats.empleados || [];
       filteredEmpleadosNotificables.value = empleadosConCorreo.value;
-      filteredSucursalesCargo.value = cats.sucursales_cargo || [];
-      filteredDeptosCargo.value = cats.deptos_cargo || [];
+      filteredSucursalesCargo.value = getSucursalesCargoOptions();
+      filteredDeptosCargo.value = isDraftTodasSucursales.value
+        ? []
+        : getDeptosForSucursalCargo(cargoDraft.value.sucursal_id);
     }
   },
   { deep: true }
@@ -1849,15 +2839,32 @@ const validate = async () => {
     }
   }
   if (!myForm.value) return false;
-  return await myForm.value.validate();
+  const formValid = await myForm.value.validate();
+  const cargosValid = validateCargos();
+  return formValid && cargosValid;
 };
 
 const getPayload = () => {
+  const cargosPayload = formGasolina.value.cargos.map((c) => ({
+    sucursal_id: Number(c.sucursal_id),
+    depto_id: c.depto_id ? Number(c.depto_id) : null,
+    porcentaje:
+      formGasolina.value.cargos.length === 1
+        ? 100
+        : Number(Number(c.porcentaje).toFixed(2)),
+  }));
+
+  const manualNotificadosIds = Array.isArray(formGasolina.value.notificados_ids)
+    ? formGasolina.value.notificados_ids.map(Number).filter(Boolean)
+    : [];
+  const mergedNotificadosIds = Array.from(
+    new Set([...autoNotificadosIds.value, ...manualNotificadosIds])
+  );
+
   const base = {
     vehicle_id: formGasolina.value.vehicle_id,
     solicitado_por: formGasolina.value.solicitado_por || null,
-    suc_cargo_id: formGasolina.value.suc_cargo_id || null,
-    depto_cargo_id: formGasolina.value.depto_cargo_id || null,
+    cargos: cargosPayload,
     lts_solicitados:
       formGasolina.value.lts_solicitados !== null &&
       formGasolina.value.lts_solicitados !== ""
@@ -1875,9 +2882,8 @@ const getPayload = () => {
     foto_km: formGasolina.value.foto_km || null,
     remove_foto_km: Boolean(formGasolina.value.remove_foto_km),
     notas: formGasolina.value.notas?.trim() || null,
-    notificados_ids: Array.isArray(formGasolina.value.notificados_ids)
-      ? formGasolina.value.notificados_ids.map(Number).filter(Boolean)
-      : [],
+    notificados_ids: mergedNotificadosIds,
+    manual_notificados_ids: manualNotificadosIds,
   };
 
   if (formGasolina.value.id) {

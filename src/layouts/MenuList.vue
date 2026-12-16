@@ -372,6 +372,22 @@
         clickable
         dense
         v-ripple
+        to="/encargados-sucursal-departamento"
+        :active="link === 'encargados-sucursal-departamento'"
+        @click="link = 'encargados-sucursal-departamento'"
+        active-class="my-menu-link"
+      >
+        <q-item-section avatar>
+          <q-icon name="manage_accounts" />
+        </q-item-section>
+
+        <q-item-section>Encargados de Sucursal - Departamento</q-item-section>
+      </q-item>
+      <q-item
+        v-if="checkRole('RRHH')"
+        clickable
+        dense
+        v-ripple
         to="/incapacities"
         :active="link === 'incapacities'"
         @click="link = 'incapacities'"

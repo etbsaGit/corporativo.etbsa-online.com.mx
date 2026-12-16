@@ -132,7 +132,40 @@
             dense
             options-dense
             @update:model-value="getRows(1)"
-          />
+          >
+            <template v-slot:option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <q-item-label class="text-weight-medium">
+                    {{ scope.opt.placas || "S/P" }}
+                    <span class="text-caption text-grey-7 q-ml-xs">
+                      ({{ getVehicleNombre(scope.opt) || "Unidad" }})
+                    </span>
+                  </q-item-label>
+                  <q-item-label
+                    v-if="
+                      getVehicleDeptoNombre(scope.opt) ||
+                      scope.opt.sucursal?.nombre
+                    "
+                    caption
+                  >
+                    {{
+                      [
+                        scope.opt.sucursal?.nombre
+                          ? `Suc: ${scope.opt.sucursal.nombre}`
+                          : null,
+                        getVehicleDeptoNombre(scope.opt)
+                          ? `Depto: ${getVehicleDeptoNombre(scope.opt)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" • ")
+                    }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
         </div>
 
         <!-- Selector Sucursal -->
@@ -152,7 +185,7 @@
             outlined
             dense
             options-dense
-            @update:model-value="getRows(1)"
+            @update:model-value="onFilterSucursalChange"
           />
         </div>
 
@@ -162,10 +195,19 @@
             <q-select
               class="col"
               v-model="filterForm.depto_cargo_id"
-              :options="catalogs.deptos_cargo"
+              :options="availableFilterDeptosCargo"
               label="Depto Cargo"
               option-value="id"
-              option-label="nombre"
+              :option-label="
+                (d) =>
+                  d
+                    ? filterForm.suc_cargo_id
+                      ? d.nombre
+                      : d.sucursal?.nombre
+                      ? `${d.nombre} (${d.sucursal.nombre})`
+                      : d.nombre
+                    : ''
+              "
               emit-value
               map-options
               clearable
@@ -706,27 +748,49 @@
 
             <!-- Cargo (Sucursal / Depto / Solicitante) -->
             <q-td key="cargo" :props="props">
-              <div class="text-caption text-weight-medium">
-                {{
-                  props.row.sucursal_cargo?.nombre ||
-                  props.row.sucursalCargo?.nombre ||
-                  "-"
-                }}
-                <span
-                  v-if="
-                    props.row.departamento_cargo?.nombre ||
-                    props.row.departamentoCargo?.nombre
-                  "
-                  class="text-grey-6"
+              <div
+                v-if="
+                  Array.isArray(props.row.cargos) &&
+                  props.row.cargos.length > 0
+                "
+                class="column q-gutter-y-xs"
+              >
+                <div
+                  v-for="(cargo, cIdx) in props.row.cargos"
+                  :key="cargo.id || cIdx"
+                  class="text-caption text-weight-medium row items-center no-wrap q-gutter-x-xs"
                 >
-                  /
-                  {{
-                    props.row.departamento_cargo?.nombre ||
-                    props.row.departamentoCargo?.nombre
-                  }}
-                </span>
+                  <span>
+                    {{
+                      cargo.sucursal_cargo?.nombre ||
+                      cargo.sucursalCargo?.nombre ||
+                      "-"
+                    }}
+                    <span
+                      v-if="
+                        cargo.depto_cargo?.nombre || cargo.deptoCargo?.nombre
+                      "
+                      class="text-grey-6"
+                    >
+                      /
+                      {{
+                        cargo.depto_cargo?.nombre || cargo.deptoCargo?.nombre
+                      }}
+                    </span>
+                  </span>
+                  <q-badge
+                    color="blue-grey-2"
+                    text-color="blue-grey-10"
+                    class="text-weight-bold"
+                  >
+                    {{ formatPorcentaje(cargo.porcentaje) }}%
+                  </q-badge>
+                </div>
               </div>
-              <div class="text-caption text-grey-8">
+              <div v-else class="text-caption text-weight-medium text-grey-6">
+                -
+              </div>
+              <div class="text-caption text-grey-8 q-mt-xs">
                 {{ props.row.solicitante?.nombreCompleto || "-" }}
               </div>
             </q-td>
@@ -746,6 +810,13 @@
                 class="text-caption text-grey-6 font-mono"
               >
                 {{ props.row.vehicle.serie }}
+              </div>
+              <div
+                v-if="getVehicleDeptoNombre(props.row.vehicle)"
+                class="text-caption text-grey-7 flex items-center"
+              >
+                <q-icon name="apartment" size="12px" class="q-mr-xs" />
+                {{ getVehicleDeptoNombre(props.row.vehicle) }}
               </div>
             </q-td>
 
@@ -1464,19 +1535,33 @@
                       : "N/A"
                   }}
                 </div>
-                <div class="text-caption text-grey-7">
-                  {{
-                    row.sucursal_cargo?.nombre ||
-                    row.sucursalCargo?.nombre ||
-                    "N/A"
-                  }}
-                  &bull;
-                  {{
-                    row.departamento_cargo?.nombre ||
-                    row.departamentoCargo?.nombre ||
-                    "N/A"
-                  }}
+                <div
+                  v-if="Array.isArray(row.cargos) && row.cargos.length > 0"
+                  class="text-caption text-grey-7"
+                >
+                  <div
+                    v-for="(cargo, cIdx) in row.cargos"
+                    :key="cargo.id || cIdx"
+                  >
+                    {{
+                      cargo.sucursal_cargo?.nombre ||
+                      cargo.sucursalCargo?.nombre ||
+                      "N/A"
+                    }}
+                    <template
+                      v-if="
+                        cargo.depto_cargo?.nombre || cargo.deptoCargo?.nombre
+                      "
+                    >
+                      &bull;
+                      {{
+                        cargo.depto_cargo?.nombre || cargo.deptoCargo?.nombre
+                      }}
+                    </template>
+                    <strong>({{ formatPorcentaje(cargo.porcentaje) }}%)</strong>
+                  </div>
                 </div>
+                <div v-else class="text-caption text-grey-7">N/A</div>
               </td>
               <td class="text-right">
                 <div class="row items-center justify-end no-wrap q-gutter-x-xs">
@@ -1763,6 +1848,7 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { date, useQuasar } from "quasar";
 import { useAuthStore } from "src/stores/auth";
+import { api } from "src/boot/axios";
 import {
   sendRequest,
   dataIncomplete,
@@ -2611,6 +2697,22 @@ const getVehicleNombre = (veh) => {
   return veh.estatus?.nombre || "Unidad";
 };
 
+const getVehicleDeptoNombre = (veh) => {
+  if (!veh || typeof veh !== "object") return "";
+  if (typeof veh.departamento === "string" && veh.departamento.trim()) {
+    return veh.departamento;
+  }
+  if (veh.departamento?.nombre) return veh.departamento.nombre;
+  const deptoId = veh.departamento_id || veh.departamento?.id;
+  if (deptoId) {
+    const found = (catalogs.value?.deptos_cargo || []).find(
+      (d) => d && Number(d.id) === Number(deptoId)
+    );
+    if (found?.nombre) return found.nombre;
+  }
+  return "";
+};
+
 const filterVehiclesFn = (val, update) => {
   const baseList = onlyMyUnit.value
     ? assignedVehicles.value
@@ -2627,9 +2729,42 @@ const filterVehiclesFn = (val, update) => {
       (v) =>
         (v.placas && v.placas.toLowerCase().includes(q)) ||
         (v.serie && v.serie.toLowerCase().includes(q)) ||
-        getVehicleNombre(v).toLowerCase().includes(q)
+        getVehicleNombre(v).toLowerCase().includes(q) ||
+        getVehicleDeptoNombre(v).toLowerCase().includes(q)
     );
   });
+};
+
+const formatPorcentaje = (val) => {
+  const num = Number(val || 0);
+  if (isNaN(num)) return "0";
+  return Number(num.toFixed(2)).toString();
+};
+
+const availableFilterDeptosCargo = computed(() => {
+  const sucId = filterForm.value.suc_cargo_id;
+  if (!sucId) return catalogs.value.deptos_cargo || [];
+  const sucObj = (catalogs.value.sucursales_cargo || []).find(
+    (s) => s && Number(s.id) === Number(sucId)
+  );
+  if (Array.isArray(sucObj?.deptos) && sucObj.deptos.length > 0) {
+    return sucObj.deptos;
+  }
+  return (catalogs.value.deptos_cargo || []).filter(
+    (d) => d && Number(d.sucursal_cargo_id) === Number(sucId)
+  );
+});
+
+const onFilterSucursalChange = () => {
+  if (filterForm.value.depto_cargo_id) {
+    const valid = availableFilterDeptosCargo.value.some(
+      (d) => Number(d.id) === Number(filterForm.value.depto_cargo_id)
+    );
+    if (!valid) {
+      filterForm.value.depto_cargo_id = null;
+    }
+  }
+  getRows(1);
 };
 
 const filterSucursalesCargoFn = (val, update) => {
@@ -2711,6 +2846,54 @@ const handleOrderAuthorized = (updatedOrden) => {
   getForms();
 };
 
+const enrichEmpleadosCatalog = async (empleadosList) => {
+  if (!Array.isArray(empleadosList) || empleadosList.length === 0) return;
+  const hasAnyPicture = empleadosList.some((e) => Boolean(e?.picture));
+  const hasAnyDepto = empleadosList.some(
+    (e) => Boolean(e?.departamento?.nombre || e?.departamento_id)
+  );
+  const hasAnySucursal = empleadosList.some(
+    (e) => Boolean(e?.sucursal?.nombre || e?.sucursal_id)
+  );
+  if (hasAnyPicture && hasAnyDepto && hasAnySucursal) return;
+
+  try {
+    const empRes = await api.get("/api/cargo-a/empleados");
+    const extraList = Array.isArray(empRes?.data)
+      ? empRes.data
+      : Array.isArray(empRes?.data?.data)
+      ? empRes.data.data
+      : [];
+    if (extraList.length === 0) return;
+
+    const extraMap = new Map(
+      extraList
+        .filter((e) => e && e.id !== undefined && e.id !== null)
+        .map((e) => [Number(e.id), e])
+    );
+
+    catalogs.value.empleados = catalogs.value.empleados.map((emp) => {
+      const extra = extraMap.get(Number(emp.id));
+      if (!extra) return emp;
+      return {
+        ...emp,
+        picture: emp.picture || extra.picture || null,
+        departamento: emp.departamento || extra.departamento || null,
+        departamento_id:
+          emp.departamento_id ||
+          extra.departamento_id ||
+          extra.departamento?.id ||
+          null,
+        sucursal: emp.sucursal || extra.sucursal || null,
+        sucursal_id:
+          emp.sucursal_id || extra.sucursal_id || extra.sucursal?.id || null,
+      };
+    });
+  } catch {
+    // Si el endpoint no está disponible para este usuario, mantener el catálogo base
+  }
+};
+
 const getForms = async () => {
   const res = await sendRequest("GET", null, "/api/gasolina/forms", "");
   if (res) {
@@ -2732,6 +2915,7 @@ const getForms = async () => {
       ? assignedVehicles.value
       : catalogs.value.vehicles;
     filteredSucursalesCargo.value = catalogs.value.sucursales_cargo;
+    enrichEmpleadosCatalog(catalogs.value.empleados);
   }
 };
 

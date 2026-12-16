@@ -76,7 +76,8 @@
                     </q-item-label>
                     <q-item-label caption>
                       Serie: {{ scope.opt.serie || "N/A" }} &bull;
-                      {{ scope.opt.sucursal?.nombre || "Sin sucursal" }}
+                      {{ scope.opt.sucursal?.nombre || "Sin sucursal" }} &bull;
+                      Depto: {{ scope.opt.departamento?.nombre || "N/A" }}
                     </q-item-label>
                   </q-item-section>
                 </q-item>
