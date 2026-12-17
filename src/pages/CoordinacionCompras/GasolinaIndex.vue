@@ -245,6 +245,48 @@
     </q-card-section>
   </q-card>
 
+  <!-- Tabs: Solicitudes Manuales vs Solicitudes Automáticas -->
+  <q-card flat bordered class="q-mx-sm q-mb-xs bg-white">
+    <q-tabs
+      v-model="activeTab"
+      dense
+      align="left"
+      :active-color="activeTab === 'automaticas' ? 'deep-purple' : 'primary'"
+      :indicator-color="
+        activeTab === 'automaticas' ? 'deep-purple' : 'primary'
+      "
+      class="text-grey-7"
+      @update:model-value="onTabChange"
+    >
+      <q-tab
+        name="manuales"
+        icon="edit_note"
+        no-caps
+        class="text-weight-bold q-px-md"
+      >
+        <div class="row items-center no-wrap q-gutter-x-xs">
+          <span>Solicitudes Manuales</span>
+          <q-badge color="primary" class="text-weight-bolder">
+            {{ countManuales }}
+          </q-badge>
+        </div>
+      </q-tab>
+      <q-tab
+        name="automaticas"
+        icon="autorenew"
+        no-caps
+        class="text-weight-bold q-px-md"
+      >
+        <div class="row items-center no-wrap q-gutter-x-xs">
+          <span>Solicitudes Automáticas</span>
+          <q-badge color="deep-purple" class="text-weight-bolder">
+            {{ countAutomaticas }}
+          </q-badge>
+        </div>
+      </q-tab>
+    </q-tabs>
+  </q-card>
+
   <!-- Tabla Principal de Dispersión de Gasolina -->
   <q-item class="q-pt-none">
     <q-item-section>
@@ -291,6 +333,7 @@
 
               <!-- Botón 1: Por Revisar (Azul) con contador -->
               <q-btn
+                v-if="activeTab === 'manuales'"
                 dense
                 no-caps
                 :unelevated="isEstatusActive(estatusSolicitadoId)"
@@ -373,6 +416,7 @@
 
               <!-- Botón 4: No Autorizadas (Rojo) -->
               <q-btn
+                v-if="activeTab === 'manuales'"
                 dense
                 no-caps
                 :unelevated="isEstatusActive(estatusNoAutorizadoId)"
@@ -391,38 +435,9 @@
                 </q-tooltip>
               </q-btn>
 
-              <!-- Botón 5: Automáticas (Morado) -->
+              <!-- Botón Quitar Filtro de Estatus -->
               <q-btn
-                dense
-                no-caps
-                :unelevated="Boolean(filterForm.is_automatica)"
-                :outline="!filterForm.is_automatica"
-                color="deep-purple"
-                icon="autorenew"
-                class="q-px-sm text-weight-bold"
-                @click="toggleAutomaticaFilter"
-              >
-                <span>Automáticas</span>
-                <q-badge
-                  v-if="countAutomaticas > 0"
-                  :color="filterForm.is_automatica ? 'white' : 'deep-purple'"
-                  :text-color="filterForm.is_automatica ? 'deep-purple' : 'white'"
-                  class="q-ml-xs text-weight-bolder"
-                >
-                  {{ countAutomaticas }}
-                </q-badge>
-                <q-tooltip>
-                  {{
-                    filterForm.is_automatica
-                      ? "Filtro activo: clic para mostrar todas"
-                      : "Filtrar únicamente solicitudes automáticas"
-                  }}
-                </q-tooltip>
-              </q-btn>
-
-              <!-- Botón Quitar Filtro de Estatus / Automáticas -->
-              <q-btn
-                v-if="filterForm.estatus_id || filterForm.is_automatica"
+                v-if="filterForm.estatus_id"
                 flat
                 dense
                 round
@@ -431,7 +446,7 @@
                 icon="close"
                 @click="clearStatusFilter"
               >
-                <q-tooltip>Quitar filtro rápido (mostrar todas)</q-tooltip>
+                <q-tooltip>Quitar filtro de estatus (mostrar todas)</q-tooltip>
               </q-btn>
             </div>
 
@@ -453,7 +468,7 @@
               </q-btn>
 
               <q-btn
-                v-if="!onlyMyUnit"
+                v-if="!onlyMyUnit && activeTab === 'automaticas'"
                 outline
                 dense
                 no-caps
@@ -501,6 +516,69 @@
             </div>
           </div>
 
+          <!-- Barra flotante de Selección Masiva (Dispersión de Golpe - Por dispersar) -->
+          <div
+            v-if="selectedDispersarRows.length > 0 && canDispersarGasolina"
+            class="row full-width items-center justify-between q-pa-sm q-mt-xs rounded-borders shadow-1"
+            :class="
+              activeTab === 'automaticas' ? 'bg-deep-purple-1' : 'bg-teal-1'
+            "
+            :style="
+              activeTab === 'automaticas'
+                ? 'border: 1px solid #673ab7'
+                : 'border: 1px solid #009688'
+            "
+          >
+            <div class="row items-center q-gutter-x-sm">
+              <q-icon
+                name="local_gas_station"
+                :color="activeTab === 'automaticas' ? 'deep-purple' : 'teal'"
+                size="24px"
+              />
+              <span
+                class="text-subtitle2 text-weight-bold"
+                :class="
+                  activeTab === 'automaticas'
+                    ? 'text-deep-purple-10'
+                    : 'text-teal-10'
+                "
+              >
+                {{ selectedDispersarRows.length }} solicitud(es)
+                {{
+                  activeTab === "automaticas" ? "automática(s)" : "manual(es)"
+                }}
+                Por dispersar seleccionada(s)
+              </span>
+              <q-badge
+                :color="activeTab === 'automaticas' ? 'deep-purple' : 'teal'"
+                class="text-weight-bold q-px-sm"
+              >
+                Total: {{ totalLtsSelectedDispersar }} Lts a dispersar
+              </q-badge>
+            </div>
+
+            <div class="row items-center q-gutter-x-xs">
+              <q-btn
+                dense
+                flat
+                color="grey-8"
+                icon="clear"
+                label="Limpiar selección"
+                no-caps
+                @click="clearDispersarSelection"
+              />
+              <q-btn
+                unelevated
+                :color="activeTab === 'automaticas' ? 'deep-purple' : 'teal'"
+                icon="done_all"
+                :label="`Dispersar de golpe (${selectedDispersarRows.length})`"
+                no-caps
+                class="text-weight-bold q-px-md"
+                @click="openBulkDispersarModal"
+              />
+            </div>
+          </div>
+
           <!-- Barra flotante de Selección Masiva -->
           <div
             v-if="selectedRows.length > 0 && canAuthorizeGasolina"
@@ -544,8 +622,30 @@
         <template v-slot:header="props">
           <q-tr :props="props" class="bg-grey-2">
             <!-- Checkbox Cabecera para selección masiva -->
-            <q-th auto-width class="text-center" v-if="canAuthorizeGasolina">
+            <q-th auto-width class="text-center" v-if="showCheckboxColumn">
               <q-checkbox
+                v-if="headerCheckboxMode === 'dispersar'"
+                dense
+                :color="activeTab === 'automaticas' ? 'deep-purple' : 'teal'"
+                :model-value="allDispersarSelectedOnPage"
+                :indeterminate="someDispersarSelectedOnPage"
+                :disable="selectableDispersarRowsOnPage.length === 0"
+                @update:model-value="toggleSelectAllDispersarOnPage"
+              >
+                <q-tooltip>
+                  {{
+                    allDispersarSelectedOnPage
+                      ? "Deseleccionar todas las solicitudes Por dispersar en esta página"
+                      : `Seleccionar todas las solicitudes ${
+                          activeTab === "automaticas"
+                            ? "automáticas"
+                            : "manuales"
+                        } Por dispersar de esta página`
+                  }}
+                </q-tooltip>
+              </q-checkbox>
+              <q-checkbox
+                v-else
                 dense
                 v-model="allSelectedOnPage"
                 :indeterminate="someSelectedOnPage"
@@ -583,31 +683,55 @@
                 ? 'bg-amber-1'
                 : isRowSelected(props.row.id)
                 ? 'bg-green-1'
+                : isRowDispersarSelected(props.row.id)
+                ? 'bg-teal-1'
                 : props.row.is_automatica
                 ? 'bg-deep-purple-1'
                 : '',
             ]"
           >
-            <!-- Checkbox de Selección Masiva (solo activa para solicitudes en estatus Solicitado) -->
-            <q-td auto-width class="text-center" v-if="canAuthorizeGasolina">
+            <!-- Checkbox de Selección Masiva (Solicitado para autorizar / Por dispersar manual para dispersar) -->
+            <q-td auto-width class="text-center" v-if="showCheckboxColumn">
               <q-checkbox
-                v-if="isRowSolicitado(props.row)"
+                v-if="canAuthorizeGasolina && isRowSolicitado(props.row)"
                 dense
+                :disable="selectedDispersarRows.length > 0"
                 :model-value="isRowSelected(props.row.id)"
                 @update:model-value="
                   (val) => toggleRowSelection(props.row, val)
                 "
               >
                 <q-tooltip>
-                  Seleccionar solicitud en estatus Solicitado (#{{
-                    props.row.id
-                  }})
+                  {{
+                    selectedDispersarRows.length > 0
+                      ? "Limpia la selección de solicitudes Por dispersar para seleccionar solicitudes en estatus Solicitado"
+                      : `Seleccionar solicitud en estatus Solicitado (#${props.row.id})`
+                  }}
+                </q-tooltip>
+              </q-checkbox>
+              <q-checkbox
+                v-else-if="canSelectDispersarRow(props.row)"
+                dense
+                :color="activeTab === 'automaticas' ? 'deep-purple' : 'teal'"
+                :disable="selectedRows.length > 0"
+                :model-value="isRowDispersarSelected(props.row.id)"
+                @update:model-value="
+                  (val) => toggleDispersarRowSelection(props.row, val)
+                "
+              >
+                <q-tooltip>
+                  {{
+                    selectedRows.length > 0
+                      ? "Limpia la selección de solicitudes Solicitado para seleccionar solicitudes Por dispersar"
+                      : `Seleccionar solicitud ${
+                          props.row.is_automatica ? "automática" : "manual"
+                        } Por dispersar (#${props.row.id})`
+                  }}
                 </q-tooltip>
               </q-checkbox>
               <q-icon v-else name="remove" color="grey-4" size="16px">
                 <q-tooltip>
-                  No disponible: solo activa para solicitudes en estatus
-                  Solicitado (Estatus actual:
+                  No disponible para selección masiva (Estatus actual:
                   {{ getOrdenEstatus(props.row)?.nombre || "N/A" }})
                 </q-tooltip>
               </q-icon>
@@ -1660,6 +1784,238 @@
     </q-card>
   </q-dialog>
 
+  <!-- Modal: Resumen y Confirmación de Dispersión Masiva (Manuales y Automáticas Por dispersar) -->
+  <q-dialog v-model="showBulkDispersarModal" persistent>
+    <q-card style="width: 960px; max-width: 96vw">
+      <q-card-section
+        class="row items-center justify-between text-white q-py-sm"
+        :class="activeTab === 'automaticas' ? 'bg-deep-purple' : 'bg-teal'"
+      >
+        <div class="row items-center q-gutter-x-sm">
+          <q-icon name="done_all" size="28px" />
+          <div>
+            <div class="text-h6 text-weight-bold">
+              Confirmar Dispersión Masiva de Gasolina
+              {{ activeTab === "automaticas" ? "(Automáticas)" : "(Manuales)" }}
+            </div>
+            <div
+              class="text-caption"
+              :class="
+                activeTab === 'automaticas'
+                  ? 'text-deep-purple-1'
+                  : 'text-teal-1'
+              "
+            >
+              Resumen de {{ selectedDispersarRows.length }} solicitud(es)
+              {{ activeTab === "automaticas" ? "automática(s)" : "manual(es)" }}
+              que se marcarán como Dispersada
+              <span v-if="activeTab === 'automaticas'">
+                — puedes ajustar los litros dispersados por unidad
+              </span>
+            </div>
+          </div>
+        </div>
+        <q-btn
+          icon="close"
+          flat
+          round
+          dense
+          v-close-popup
+          :disable="submittingBulkDispersar"
+        />
+      </q-card-section>
+
+      <q-card-section
+        class="q-pa-md"
+        style="max-height: 68vh; overflow-y: auto"
+      >
+        <div class="row q-col-gutter-sm q-mb-md">
+          <div class="col-12 col-sm-6">
+            <q-card
+              flat
+              bordered
+              class="q-pa-sm"
+              :class="
+                activeTab === 'automaticas' ? 'bg-deep-purple-1' : 'bg-teal-1'
+              "
+            >
+              <div
+                class="text-caption"
+                :class="
+                  activeTab === 'automaticas'
+                    ? 'text-deep-purple-9'
+                    : 'text-teal-9'
+                "
+              >
+                Solicitudes a marcar como dispersadas
+              </div>
+              <div
+                class="text-h5 text-weight-bold"
+                :class="
+                  activeTab === 'automaticas'
+                    ? 'text-deep-purple-10'
+                    : 'text-teal-10'
+                "
+              >
+                {{ selectedDispersarRows.length }} solicitud(es)
+              </div>
+            </q-card>
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-card flat bordered class="bg-amber-1 q-pa-sm">
+              <div class="text-caption text-amber-10">
+                Total de litros a dispersar
+              </div>
+              <div class="text-h5 text-weight-bold text-amber-10">
+                {{ totalLtsSelectedDispersar.toLocaleString("es-MX") }} Lts
+              </div>
+            </q-card>
+          </div>
+        </div>
+
+        <q-markup-table flat bordered dense separator="cell" wrap-cells>
+          <thead class="bg-grey-2 text-grey-9">
+            <tr>
+              <th class="text-left">Folio</th>
+              <th class="text-left">Unidad / Placas</th>
+              <th class="text-left">Solicitante / Cargos</th>
+              <th class="text-center">Fecha Requerida</th>
+              <th class="text-right">Litros a Dispersar</th>
+              <th class="text-center">Quitar</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in selectedDispersarRows" :key="row.id">
+              <td class="text-left text-weight-bold text-primary">
+                #{{ row.id }}
+              </td>
+              <td class="text-left">
+                <div class="text-weight-bold">
+                  {{ row.vehicle?.placas || "S/P" }}
+                  <span
+                    v-if="getVehicleNombre(row.vehicle)"
+                    class="text-caption text-grey-8 text-weight-medium q-ml-xs"
+                  >
+                    ({{ getVehicleNombre(row.vehicle) }})
+                  </span>
+                </div>
+                <div class="text-caption text-grey-7">
+                  {{ row.vehicle?.serie || "Sin serie" }}
+                </div>
+              </td>
+              <td class="text-left">
+                <div class="text-weight-medium">
+                  {{ row.solicitante?.nombreCompleto || "N/A" }}
+                </div>
+                <div
+                  v-if="Array.isArray(row.cargos) && row.cargos.length > 0"
+                  class="text-caption text-grey-7"
+                >
+                  <div
+                    v-for="(cargo, cIdx) in row.cargos"
+                    :key="cargo.id || cIdx"
+                  >
+                    {{
+                      cargo.sucursal_cargo?.nombre ||
+                      cargo.sucursalCargo?.nombre ||
+                      "N/A"
+                    }}
+                    <template
+                      v-if="
+                        cargo.depto_cargo?.nombre || cargo.deptoCargo?.nombre
+                      "
+                    >
+                      / {{ cargo.depto_cargo?.nombre || cargo.deptoCargo?.nombre }}
+                    </template>
+                    <strong>({{ formatPorcentaje(cargo.porcentaje) }}%)</strong>
+                  </div>
+                </div>
+              </td>
+              <td class="text-center text-caption">
+                {{ formatFecha(row.fecha_requerida) }}
+              </td>
+              <td class="text-right">
+                <div
+                  v-if="activeTab === 'automaticas'"
+                  class="column items-end q-gutter-y-xs"
+                >
+                  <q-input
+                    v-model.number="row.lts_a_dispersar"
+                    type="number"
+                    min="0"
+                    step="1"
+                    suffix="L"
+                    outlined
+                    dense
+                    bg-color="white"
+                    style="width: 115px"
+                    :disable="submittingBulkDispersar"
+                    :error="
+                      row.lts_a_dispersar === null ||
+                      row.lts_a_dispersar === '' ||
+                      isNaN(Number(row.lts_a_dispersar)) ||
+                      Number(row.lts_a_dispersar) < 0
+                    "
+                    hide-bottom-space
+                  />
+                  <span class="text-caption text-grey-7">
+                    Solicitados: {{ row.lts_solicitados ?? 0 }} L
+                  </span>
+                </div>
+                <q-badge
+                  v-else
+                  color="teal"
+                  class="q-px-sm q-py-xs text-weight-bold"
+                >
+                  {{ row.lts_a_dispersar ?? 0 }} Lts
+                </q-badge>
+              </td>
+              <td class="text-center">
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="sm"
+                  color="negative"
+                  icon="close"
+                  :disable="submittingBulkDispersar"
+                  @click="removeFromBulkDispersar(row.id)"
+                >
+                  <q-tooltip>Quitar de este lote</q-tooltip>
+                </q-btn>
+              </td>
+            </tr>
+          </tbody>
+        </q-markup-table>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-actions align="right" class="bg-grey-1 q-pa-sm">
+        <q-btn
+          flat
+          label="Cancelar"
+          color="grey-8"
+          v-close-popup
+          :disable="submittingBulkDispersar"
+        />
+        <q-btn
+          unelevated
+          :color="activeTab === 'automaticas' ? 'deep-purple' : 'teal'"
+          icon="done_all"
+          :label="`Confirmar y Marcar como Dispersadas (${selectedDispersarRows.length})`"
+          no-caps
+          class="text-weight-bold q-px-md"
+          :loading="submittingBulkDispersar"
+          :disable="
+            selectedDispersarRows.length === 0 || hasInvalidBulkDispersarLts
+          "
+          @click="submitBulkDispersar"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
   <!-- Modal Configuración de Dispersión Automática Semanal -->
   <GasolinaAutomaticaDialog
     v-model="showAutomaticaModal"
@@ -1817,6 +2173,88 @@
             />
           </div>
         </div>
+
+        <div>
+          <div class="text-subtitle2 text-weight-bold text-grey-9 q-mb-xs">
+            Tipo de solicitudes a exportar:
+          </div>
+          <div class="column q-gutter-y-xs bg-grey-1 q-pa-sm rounded-borders border-grey">
+            <q-radio
+              v-model="exportForm.tipo_solicitud"
+              val="ambas"
+              color="positive"
+              label="Ambas (Automáticas y Manuales)"
+              class="text-weight-medium"
+            />
+            <q-radio
+              v-model="exportForm.tipo_solicitud"
+              val="manuales"
+              color="primary"
+              label="Solo solicitudes Manuales"
+              class="text-weight-medium"
+            />
+            <q-radio
+              v-model="exportForm.tipo_solicitud"
+              val="automaticas"
+              color="deep-purple"
+              label="Solo solicitudes Automáticas"
+              class="text-weight-medium"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div class="row items-center justify-between q-mb-xs">
+            <div class="text-subtitle2 text-weight-bold text-grey-9">
+              Estatus a incluir en el reporte: *
+            </div>
+            <div class="row items-center q-gutter-x-xs">
+              <q-btn
+                flat
+                dense
+                no-caps
+                size="sm"
+                color="primary"
+                label="Seleccionar todos"
+                @click="selectAllExportEstatus"
+              />
+              <q-btn
+                flat
+                dense
+                no-caps
+                size="sm"
+                color="grey-7"
+                label="Limpiar"
+                @click="exportForm.estatus_ids = []"
+              />
+            </div>
+          </div>
+          <div
+            class="row q-col-gutter-xs bg-grey-1 q-pa-sm rounded-borders border-grey"
+          >
+            <div
+              v-for="opt in exportEstatusOptions"
+              :key="opt.id"
+              class="col-6"
+            >
+              <q-checkbox
+                v-model="exportForm.estatus_ids"
+                :val="opt.id"
+                :color="opt.color"
+                :label="opt.label"
+                dense
+                class="text-weight-medium"
+              />
+            </div>
+          </div>
+          <div
+            v-if="exportForm.estatus_ids.length === 0"
+            class="text-negative text-caption q-mt-xs flex items-center"
+          >
+            <q-icon name="error" size="16px" class="q-mr-xs" />
+            Debe seleccionar al menos un estatus para exportar.
+          </div>
+        </div>
       </q-card-section>
 
       <q-separator />
@@ -1836,6 +2274,7 @@
           label="Descargar Excel"
           class="text-weight-bold q-px-md"
           :loading="exportingExcel"
+          :disable="exportForm.estatus_ids.length === 0"
           @click="downloadExcelReport"
         />
       </q-card-actions>
@@ -1904,18 +2343,67 @@ const showExportModal = ref(false);
 const exportingExcel = ref(false);
 const exportForm = ref({
   periodo: "esta_semana",
+  tipo_solicitud: "ambas",
+  estatus_ids: [],
   fecha_desde: date.formatDate(new Date(), "YYYY-MM-DD"),
   fecha_hasta: date.formatDate(new Date(), "YYYY-MM-DD"),
 });
 
+const exportEstatusOptions = computed(() => {
+  return [
+    {
+      id: estatusSolicitadoId.value ? Number(estatusSolicitadoId.value) : null,
+      label: "Solicitado",
+      color: "primary",
+    },
+    {
+      id: estatusPorDispersarId.value
+        ? Number(estatusPorDispersarId.value)
+        : null,
+      label: "Por dispersar",
+      color: "orange-9",
+    },
+    {
+      id: estatusDispersadoId.value ? Number(estatusDispersadoId.value) : null,
+      label: "Dispersadas",
+      color: "positive",
+    },
+    {
+      id: estatusNoAutorizadoId.value
+        ? Number(estatusNoAutorizadoId.value)
+        : null,
+      label: "No Autorizadas",
+      color: "negative",
+    },
+  ].filter((o) => Boolean(o.id));
+});
+
+const selectAllExportEstatus = () => {
+  exportForm.value.estatus_ids = exportEstatusOptions.value.map((o) => o.id);
+};
+
 const openExportModal = () => {
   exportForm.value.periodo = "esta_semana";
+  exportForm.value.tipo_solicitud = "ambas";
+  selectAllExportEstatus();
   exportForm.value.fecha_desde = date.formatDate(new Date(), "YYYY-MM-DD");
   exportForm.value.fecha_hasta = date.formatDate(new Date(), "YYYY-MM-DD");
   showExportModal.value = true;
 };
 
 const downloadExcelReport = async () => {
+  if (
+    !Array.isArray(exportForm.value.estatus_ids) ||
+    exportForm.value.estatus_ids.length === 0
+  ) {
+    $q.notify({
+      type: "warning",
+      message: "Debe seleccionar al menos un estatus para exportar.",
+      position: "top",
+    });
+    return;
+  }
+
   if (exportForm.value.periodo === "rango") {
     if (!exportForm.value.fecha_desde || !exportForm.value.fecha_hasta) {
       $q.notify({
@@ -1937,8 +2425,19 @@ const downloadExcelReport = async () => {
 
   exportingExcel.value = true;
   try {
+    const isAutomaticaExport =
+      exportForm.value.tipo_solicitud === "automaticas"
+        ? true
+        : exportForm.value.tipo_solicitud === "manuales"
+        ? false
+        : null;
+
     const payload = {
       ...filterForm.value,
+      is_automatica: isAutomaticaExport,
+      tipo_solicitud: exportForm.value.tipo_solicitud,
+      estatus_id: exportForm.value.estatus_ids,
+      estatus_ids: exportForm.value.estatus_ids,
       periodo: exportForm.value.periodo,
       fecha_desde:
         exportForm.value.periodo === "rango"
@@ -2074,8 +2573,9 @@ const isRowSelected = (id) => {
 };
 
 const toggleRowSelection = (row, val) => {
-  // Asegurar que solo se pueda activar si la solicitud está en estatus Solicitado
+  // Asegurar que solo se pueda activar si la solicitud está en estatus Solicitado y no hay selección de Por dispersar
   if (!isRowSolicitado(row)) return;
+  if (val && selectedDispersarRows.value.length > 0) return;
 
   if (val) {
     if (!isRowSelected(row.id)) {
@@ -2111,6 +2611,7 @@ const someSelectedOnPage = computed(() => {
 
 const toggleSelectAllOnPage = (val) => {
   if (val) {
+    if (selectedDispersarRows.value.length > 0) return;
     selectableRowsOnPage.value.forEach((r) => {
       if (isRowSolicitado(r) && !isRowSelected(r.id)) {
         selectedRows.value.push({
@@ -2128,6 +2629,7 @@ const toggleSelectAllOnPage = (val) => {
 };
 
 const selectPendingOnPage = () => {
+  if (selectedDispersarRows.value.length > 0) return;
   selectableRowsOnPage.value.forEach((r) => {
     if (isRowSolicitado(r) && !isRowSelected(r.id)) {
       selectedRows.value.push({
@@ -2136,6 +2638,202 @@ const selectPendingOnPage = () => {
       });
     }
   });
+};
+
+const showBulkDispersarModal = ref(false);
+const selectedDispersarRows = ref([]);
+const submittingBulkDispersar = ref(false);
+
+const canDispersarGasolina = computed(() => {
+  return checkPuestoIncludes("Coordinador de compras");
+});
+
+const showCheckboxColumn = computed(() => {
+  return canAuthorizeGasolina.value || canDispersarGasolina.value;
+});
+
+const isRowPorDispersar = (row) => {
+  if (!row) return false;
+  const estatusNombre = (getOrdenEstatus(row)?.nombre || "")
+    .trim()
+    .toLowerCase();
+  if (estatusNombre === "por dispersar") return true;
+  if (
+    estatusPorDispersarId.value &&
+    Number(row.estatus_id) === Number(estatusPorDispersarId.value)
+  ) {
+    return true;
+  }
+  return false;
+};
+
+const canSelectDispersarRow = (row) => {
+  if (!canDispersarGasolina.value || !isRowPorDispersar(row)) return false;
+  if (activeTab.value === "automaticas") {
+    return Boolean(row.is_automatica);
+  }
+  return !row.is_automatica;
+};
+
+const isRowDispersarSelected = (id) => {
+  return selectedDispersarRows.value.some((r) => Number(r.id) === Number(id));
+};
+
+const toggleDispersarRowSelection = (row, val) => {
+  if (!canSelectDispersarRow(row)) return;
+  if (val && selectedRows.value.length > 0) return;
+  if (val) {
+    if (!isRowDispersarSelected(row.id)) {
+      selectedDispersarRows.value.push({
+        ...row,
+        lts_a_dispersar: Number(
+          row.lts_dispersados ?? row.lts_solicitados ?? 0
+        ),
+      });
+    }
+  } else {
+    selectedDispersarRows.value = selectedDispersarRows.value.filter(
+      (r) => Number(r.id) !== Number(row.id)
+    );
+  }
+};
+
+const selectableDispersarRowsOnPage = computed(() => {
+  return rows.value.filter((r) => canSelectDispersarRow(r));
+});
+
+const allDispersarSelectedOnPage = computed(() => {
+  return (
+    selectableDispersarRowsOnPage.value.length > 0 &&
+    selectableDispersarRowsOnPage.value.every((r) =>
+      isRowDispersarSelected(r.id)
+    )
+  );
+});
+
+const someDispersarSelectedOnPage = computed(() => {
+  return (
+    selectableDispersarRowsOnPage.value.some((r) =>
+      isRowDispersarSelected(r.id)
+    ) && !allDispersarSelectedOnPage.value
+  );
+});
+
+const toggleSelectAllDispersarOnPage = (val) => {
+  if (val) {
+    if (selectedRows.value.length > 0) return;
+    selectableDispersarRowsOnPage.value.forEach((r) => {
+      if (canSelectDispersarRow(r) && !isRowDispersarSelected(r.id)) {
+        selectedDispersarRows.value.push({
+          ...r,
+          lts_a_dispersar: Number(r.lts_dispersados ?? r.lts_solicitados ?? 0),
+        });
+      }
+    });
+  } else {
+    const pageIds = selectableDispersarRowsOnPage.value.map((r) =>
+      Number(r.id)
+    );
+    selectedDispersarRows.value = selectedDispersarRows.value.filter(
+      (r) => !pageIds.includes(Number(r.id))
+    );
+  }
+};
+
+const headerCheckboxMode = computed(() => {
+  if (activeTab.value === "automaticas" && canDispersarGasolina.value) {
+    return "dispersar";
+  }
+  if (selectedDispersarRows.value.length > 0) {
+    return "dispersar";
+  }
+  if (selectedRows.value.length > 0) {
+    return "autorizar";
+  }
+  if (
+    canDispersarGasolina.value &&
+    activeTab.value === "manuales" &&
+    (isEstatusActive(estatusPorDispersarId.value) ||
+      !canAuthorizeGasolina.value ||
+      (selectableRowsOnPage.value.length === 0 &&
+        selectableDispersarRowsOnPage.value.length > 0))
+  ) {
+    return "dispersar";
+  }
+  return "autorizar";
+});
+
+const clearDispersarSelection = () => {
+  selectedDispersarRows.value = [];
+};
+
+const totalLtsSelectedDispersar = computed(() => {
+  return selectedDispersarRows.value.reduce((acc, cur) => {
+    const val = Number(
+      cur.lts_a_dispersar ?? cur.lts_dispersados ?? cur.lts_solicitados ?? 0
+    );
+    return acc + (isNaN(val) || val < 0 ? 0 : val);
+  }, 0);
+});
+
+const hasInvalidBulkDispersarLts = computed(() => {
+  if (activeTab.value !== "automaticas") return false;
+  return selectedDispersarRows.value.some(
+    (r) =>
+      r.lts_a_dispersar === null ||
+      r.lts_a_dispersar === undefined ||
+      r.lts_a_dispersar === "" ||
+      isNaN(Number(r.lts_a_dispersar)) ||
+      Number(r.lts_a_dispersar) < 0
+  );
+});
+
+const removeFromBulkDispersar = (id) => {
+  selectedDispersarRows.value = selectedDispersarRows.value.filter(
+    (r) => Number(r.id) !== Number(id)
+  );
+  if (selectedDispersarRows.value.length === 0) {
+    showBulkDispersarModal.value = false;
+  }
+};
+
+const openBulkDispersarModal = () => {
+  if (selectedDispersarRows.value.length === 0) return;
+  showBulkDispersarModal.value = true;
+};
+
+const submitBulkDispersar = async () => {
+  if (selectedDispersarRows.value.length === 0 || hasInvalidBulkDispersarLts.value) {
+    return;
+  }
+  submittingBulkDispersar.value = true;
+  try {
+    const items = selectedDispersarRows.value.map((r) => ({
+      id: Number(r.id),
+      lts_dispersados: Number(
+        r.lts_a_dispersar ?? r.lts_dispersados ?? r.lts_solicitados ?? 0
+      ),
+    }));
+    const res = await sendRequest(
+      "POST",
+      { items },
+      "/api/gasolina/dispersar-masivo",
+      ""
+    );
+    if (res) {
+      $q.notify({
+        type: "positive",
+        message: `${items.length} solicitud(es) marcada(s) como dispersada(s) correctamente.`,
+        position: "top",
+      });
+      selectedDispersarRows.value = [];
+      showBulkDispersarModal.value = false;
+      getRows(current_page.value);
+      getForms();
+    }
+  } finally {
+    submittingBulkDispersar.value = false;
+  }
 };
 
 const clearSelection = () => {
@@ -2276,13 +2974,15 @@ const catalogs = ref({
 const filteredVehicles = ref([]);
 const filteredSucursalesCargo = ref([]);
 
+const activeTab = ref("manuales");
+
 const filterForm = ref({
   search: null,
   vehicle_id: null,
   suc_cargo_id: null,
   depto_cargo_id: null,
   estatus_id: null,
-  is_automatica: null,
+  is_automatica: false,
 });
 
 const statusCounts = ref({
@@ -2290,6 +2990,7 @@ const statusCounts = ref({
   por_dispersar: 0,
   dispersado: 0,
   no_autorizado: 0,
+  manuales: 0,
   automaticas: 0,
   solicitado_id: null,
   por_dispersar_id: null,
@@ -2367,6 +3068,17 @@ const countPorDispersar = computed(() => {
   ).length;
 });
 
+const countManuales = computed(() => {
+  if (
+    statusCounts.value &&
+    statusCounts.value.manuales !== undefined &&
+    statusCounts.value.manuales !== null
+  ) {
+    return Number(statusCounts.value.manuales);
+  }
+  return rows.value.filter((r) => !r.is_automatica).length;
+});
+
 const countAutomaticas = computed(() => {
   if (
     statusCounts.value &&
@@ -2398,14 +3110,15 @@ const filterByStatus = (estatusId) => {
   getRows(1);
 };
 
-const toggleAutomaticaFilter = () => {
-  filterForm.value.is_automatica = filterForm.value.is_automatica ? null : true;
+const onTabChange = (tabName) => {
+  filterForm.value.is_automatica = tabName === "automaticas";
+  filterForm.value.estatus_id = null;
+  selectedDispersarRows.value = [];
   getRows(1);
 };
 
 const clearStatusFilter = () => {
   filterForm.value.estatus_id = null;
-  filterForm.value.is_automatica = null;
   getRows(1);
 };
 
@@ -2415,8 +3128,7 @@ const hasActiveFilters = computed(() => {
       filterForm.value.vehicle_id ||
       filterForm.value.suc_cargo_id ||
       filterForm.value.depto_cargo_id ||
-      filterForm.value.estatus_id ||
-      filterForm.value.is_automatica
+      filterForm.value.estatus_id
   );
 });
 
@@ -2437,7 +3149,7 @@ const clearFilters = () => {
     suc_cargo_id: null,
     depto_cargo_id: null,
     estatus_id: null,
-    is_automatica: null,
+    is_automatica: activeTab.value === "automaticas",
   };
   getRows(1);
 };
@@ -3024,7 +3736,9 @@ const postRow = async () => {
     const res = await sendRequest("POST", final, "/api/gasolina", "");
     if (res) {
       showAdd.value = false;
-      getRows(current_page.value);
+      activeTab.value = "manuales";
+      filterForm.value.is_automatica = false;
+      getRows(1);
       getForms();
     }
   } finally {
