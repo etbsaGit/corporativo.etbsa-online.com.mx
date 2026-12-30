@@ -186,11 +186,69 @@
             <q-card-section
               class="q-py-xs q-px-md bg-grey-2 text-subtitle2 text-weight-bold text-primary flex items-center"
             >
-              <q-icon name="directions_car" class="q-mr-xs" size="18px" />
-              Datos de la Unidad
+              <q-icon
+                :name="
+                  service?.tipo_destino === 'bidon'
+                    ? 'oil_barrel'
+                    : 'directions_car'
+                "
+                class="q-mr-xs"
+                size="18px"
+              />
+              {{
+                service?.tipo_destino === "bidon"
+                  ? "Datos del Bidón"
+                  : "Datos de la Unidad"
+              }}
             </q-card-section>
             <q-separator />
-            <q-card-section class="q-pa-sm">
+            <q-card-section
+              v-if="service?.tipo_destino === 'bidon'"
+              class="q-pa-sm"
+            >
+              <div class="row q-col-gutter-sm">
+                <div class="col-6">
+                  <div class="text-caption text-grey-7">Bidón</div>
+                  <div class="text-body1 text-weight-bold text-amber-10">
+                    {{ service?.bidon?.bidon || "Sin bidón" }}
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="text-caption text-grey-7">Etiqueta</div>
+                  <div class="text-body2 text-weight-bold text-primary">
+                    {{ service?.bidon?.etiqueta || "-" }}
+                  </div>
+                </div>
+                <div class="col-12">
+                  <div class="text-caption text-grey-7">ID Edenred</div>
+                  <div class="text-body2 text-weight-bold font-mono">
+                    {{ service?.bidon?.edenred_id || "-" }}
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="text-caption text-grey-7">Sucursal</div>
+                  <div class="text-body2">
+                    {{ service?.bidon?.sucursal?.nombre || "-" }}
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="text-caption text-grey-7">Departamento</div>
+                  <div class="text-body2">
+                    {{ service?.bidon?.departamento?.nombre || "-" }}
+                  </div>
+                </div>
+                <div
+                  v-if="service?.bidon?.responsable?.nombreCompleto"
+                  class="col-12"
+                >
+                  <div class="text-caption text-grey-7">Responsable</div>
+                  <div class="text-body2">
+                    {{ service.bidon.responsable.nombreCompleto }}
+                  </div>
+                </div>
+              </div>
+            </q-card-section>
+            <q-card-section v-else class="q-pa-sm">
               <div class="row q-col-gutter-sm">
                 <div class="col-6">
                   <div class="text-caption text-grey-7">Placas Actuales</div>
@@ -279,6 +337,28 @@
                       service?.registrador?.name ||
                       "-"
                     }}
+                  </div>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <div class="text-caption text-grey-7">Usuario Final</div>
+                  <div class="text-body2 text-weight-bold text-primary">
+                    {{
+                      service?.usuario_final?.nombreCompleto ||
+                      service?.usuarioFinal?.nombreCompleto ||
+                      "No registrado"
+                    }}
+                  </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                  <div class="text-caption text-grey-7">OT</div>
+                  <div class="text-body2 text-weight-medium">
+                    {{ service?.ot || "-" }}
+                  </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                  <div class="text-caption text-grey-7">N° Económico</div>
+                  <div class="text-body2 text-weight-medium">
+                    {{ service?.n_eco || "-" }}
                   </div>
                 </div>
                 <div
@@ -523,6 +603,165 @@
         </div>
       </div>
 
+      <!-- Desplegable: Modificaciones Pendientes por Aprobar (arriba del detalle de combustible) -->
+      <q-card
+        v-if="onlyGasolina && modificacionesPendientes.length > 0"
+        flat
+        bordered
+        class="bg-white q-mb-md"
+        style="border-color: #f57c00"
+      >
+        <q-expansion-item
+          default-opened
+          header-class="bg-amber-1 text-amber-10"
+          expand-icon-class="text-amber-10"
+        >
+          <template v-slot:header>
+            <q-item-section avatar>
+              <q-avatar
+                icon="published_with_changes"
+                color="amber-9"
+                text-color="white"
+                size="30px"
+              />
+            </q-item-section>
+            <q-item-section>
+              <div
+                class="text-subtitle2 text-weight-bold text-amber-10 flex items-center"
+              >
+                Modificaciones Pendientes por Aprobar (Ruta / Usuario Final)
+                <q-badge color="amber-9" text-color="white" class="q-ml-sm">
+                  {{ modificacionesPendientes.length }}
+                </q-badge>
+              </div>
+            </q-item-section>
+            <q-item-section side>
+              <q-badge color="amber-9" text-color="white" class="text-weight-bold">
+                Requiere autorización
+              </q-badge>
+            </q-item-section>
+          </template>
+
+          <q-separator />
+
+          <q-markup-table flat dense separator="horizontal">
+            <thead>
+              <tr class="bg-grey-1 text-grey-8">
+                <th class="text-left" style="width: 170px">Fecha / Solicitó</th>
+                <th class="text-left" style="width: 120px">Campo</th>
+                <th class="text-left">Valor Anterior → Valor Nuevo</th>
+                <th class="text-left" style="width: 220px">Motivo</th>
+                <th
+                  v-if="canAuthorizeGasolina"
+                  class="text-center"
+                  style="width: 170px"
+                >
+                  Acciones
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="mod in modificacionesPendientes" :key="mod.id">
+                <td class="text-caption" style="white-space: normal">
+                  <div class="font-mono text-grey-8">
+                    {{ formatFechaHora(mod.created_at) }}
+                  </div>
+                  <div class="text-weight-medium text-dark">
+                    {{
+                      mod.solicitante?.nombreCompleto ||
+                      `Empleado #${mod.solicitado_por}`
+                    }}
+                  </div>
+                </td>
+                <td>
+                  <q-badge
+                    :color="mod.campo === 'recorrido_url' ? 'primary' : 'indigo'"
+                    class="q-px-sm text-weight-bold"
+                  >
+                    <q-icon
+                      :name="mod.campo === 'recorrido_url' ? 'route' : 'person'"
+                      size="12px"
+                      class="q-mr-xs"
+                    />
+                    {{ mod.campo === "recorrido_url" ? "Ruta" : "Usuario Final" }}
+                  </q-badge>
+                </td>
+                <td style="white-space: normal">
+                  <div class="column q-gutter-y-xs text-caption">
+                    <div>
+                      <span class="text-grey-7">Anterior: </span>
+                      <template v-if="mod.campo === 'recorrido_url'">
+                        <a
+                          v-if="mod.valor_antiguo"
+                          :href="mod.valor_antiguo"
+                          target="_blank"
+                          class="text-grey-8"
+                        >
+                          Ver ruta anterior
+                        </a>
+                        <span v-else class="text-grey-5">Sin ruta</span>
+                      </template>
+                      <span v-else class="text-grey-8">
+                        {{ mod.valor_antiguo_label || "Sin asignar" }}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="text-grey-7">Nuevo: </span>
+                      <template v-if="mod.campo === 'recorrido_url'">
+                        <a
+                          v-if="mod.valor_nuevo"
+                          :href="mod.valor_nuevo"
+                          target="_blank"
+                          class="text-primary text-weight-bold"
+                        >
+                          Ver ruta nueva
+                        </a>
+                        <span v-else class="text-grey-5">-</span>
+                      </template>
+                      <strong v-else class="text-indigo-10">
+                        {{ mod.valor_nuevo_label || mod.valor_nuevo }}
+                      </strong>
+                    </div>
+                  </div>
+                </td>
+                <td class="text-caption" style="white-space: normal">
+                  <span v-if="mod.comentarios" class="text-grey-9">
+                    {{ mod.comentarios }}
+                  </span>
+                  <span v-else class="text-grey-5">-</span>
+                </td>
+                <td v-if="canAuthorizeGasolina" class="text-center">
+                  <div class="row items-center justify-center q-gutter-xs no-wrap">
+                    <q-btn
+                      dense
+                      unelevated
+                      no-caps
+                      size="sm"
+                      color="positive"
+                      icon="check"
+                      label="Autorizar"
+                      class="q-px-xs"
+                      @click="openAuthModModal(mod, true)"
+                    />
+                    <q-btn
+                      dense
+                      outline
+                      no-caps
+                      size="sm"
+                      color="negative"
+                      icon="close"
+                      label="Rechazar"
+                      class="q-px-xs"
+                      @click="openAuthModModal(mod, false)"
+                    />
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </q-markup-table>
+        </q-expansion-item>
+      </q-card>
+
       <!-- Desplegable: Detalle de Dispersión de Gasolina (cuando onlyGasolina es true) -->
       <q-card v-if="onlyGasolina" flat bordered class="bg-white q-mb-md">
         <q-expansion-item
@@ -571,6 +810,7 @@
                 <th class="text-left">Notas / Observaciones</th>
                 <th class="text-right">Kilometraje (KM)</th>
                 <th class="text-center">Foto KM</th>
+                <th class="text-center">Ticket</th>
                 <th class="text-center">Litros Solicitados</th>
                 <th class="text-center">Litros Autorizados / Dispersados</th>
               </tr>
@@ -633,11 +873,40 @@
                     outline
                     no-caps
                     size="sm"
-                    color="amber-10"
-                    icon="photo_camera"
-                    label="Ver foto KM"
+                    :color="
+                      isPdfSource(service.foto_km_url) ? 'negative' : 'amber-10'
+                    "
+                    :icon="
+                      isPdfSource(service.foto_km_url)
+                        ? 'picture_as_pdf'
+                        : 'photo_camera'
+                    "
+                    :label="
+                      isPdfSource(service.foto_km_url)
+                        ? 'Ver PDF KM'
+                        : 'Ver foto KM'
+                    "
                     class="q-px-sm"
-                    @click="showFotoKmModal = true"
+                    @click="openEvidenciaPreview('foto_km')"
+                  />
+                  <span v-else class="text-caption text-grey-6">-</span>
+                </td>
+                <td class="text-center">
+                  <q-btn
+                    v-if="service?.ticket_url"
+                    dense
+                    outline
+                    no-caps
+                    size="sm"
+                    color="teal"
+                    :icon="
+                      isPdfSource(service.ticket_url)
+                        ? 'picture_as_pdf'
+                        : 'receipt_long'
+                    "
+                    label="Ver ticket"
+                    class="q-px-sm"
+                    @click="openEvidenciaPreview('ticket')"
                   />
                   <span v-else class="text-caption text-grey-6">-</span>
                 </td>
@@ -703,38 +972,71 @@
               <div
                 class="bg-white q-pa-xs rounded-borders border-amber row items-center q-gutter-x-sm"
               >
+                <div
+                  v-if="isPdfSource(service.foto_km_url)"
+                  class="flex flex-center column bg-red-1 text-negative rounded-borders cursor-pointer shadow-1 q-pa-xs"
+                  style="width: 140px; height: 90px"
+                  @click="openEvidenciaPreview('foto_km')"
+                >
+                  <q-icon name="picture_as_pdf" size="36px" />
+                  <span class="text-caption text-weight-bold">
+                    Evidencia PDF
+                  </span>
+                </div>
                 <q-img
+                  v-else
                   :src="service.foto_km_url"
                   style="width: 140px; height: 90px"
                   fit="cover"
                   class="rounded-borders cursor-pointer shadow-1"
-                  @click="showFotoKmModal = true"
+                  @click="openEvidenciaPreview('foto_km')"
                 />
-                <div class="column q-gutter-y-xs">
-                  <q-btn
-                    unelevated
-                    dense
-                    no-caps
-                    size="sm"
-                    color="amber-10"
-                    icon="zoom_in"
-                    label="Ampliar foto"
-                    class="q-px-sm"
-                    @click="showFotoKmModal = true"
-                  />
-                  <q-btn
-                    flat
-                    dense
-                    no-caps
-                    size="sm"
-                    color="primary"
-                    icon="open_in_new"
-                    label="Abrir original"
-                    type="a"
-                    :href="service.foto_km_url"
-                    target="_blank"
-                  />
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel de Evidencia del Ticket de Carga -->
+          <div
+            v-if="service?.ticket_url"
+            class="q-pa-sm bg-teal-1 border-top row items-center justify-between q-col-gutter-sm"
+          >
+            <div class="col-12 col-md-5">
+              <div class="row items-center q-gutter-x-sm">
+                <q-icon name="receipt_long" color="teal-9" size="26px" />
+                <div>
+                  <div class="text-subtitle2 text-weight-bold text-grey-9">
+                    Evidencia del Ticket de Carga
+                  </div>
+                  <div class="text-caption text-grey-8">
+                    Comprobante de carga de combustible adjunto:
+                  </div>
                 </div>
+              </div>
+            </div>
+            <div class="col-12 col-md-7 flex justify-end">
+              <div
+                class="bg-white q-pa-xs rounded-borders row items-center q-gutter-x-sm"
+                style="border: 1px solid #009688"
+              >
+                <div
+                  v-if="isPdfSource(service.ticket_url)"
+                  class="flex flex-center column bg-teal-1 text-teal-9 rounded-borders cursor-pointer shadow-1 q-pa-xs"
+                  style="width: 140px; height: 90px"
+                  @click="openEvidenciaPreview('ticket')"
+                >
+                  <q-icon name="picture_as_pdf" size="36px" />
+                  <span class="text-caption text-weight-bold">
+                    Ticket PDF
+                  </span>
+                </div>
+                <q-img
+                  v-else
+                  :src="service.ticket_url"
+                  style="width: 140px; height: 90px"
+                  fit="cover"
+                  class="rounded-borders cursor-pointer shadow-1"
+                  @click="openEvidenciaPreview('ticket')"
+                />
               </div>
             </div>
           </div>
@@ -1760,10 +2062,391 @@
         </q-card-section>
       </q-card>
 
+      <!-- Desplegable: Notificados y Visto Bueno (Enterado) (solo Gasolina) -->
+      <q-card v-if="onlyGasolina" flat bordered class="bg-white q-mb-md">
+        <q-expansion-item
+          default-opened
+          header-class="bg-grey-2 text-primary"
+          expand-icon-class="text-primary"
+        >
+          <template v-slot:header>
+            <q-item-section avatar>
+              <q-avatar
+                icon="notifications_active"
+                color="teal"
+                text-color="white"
+                size="30px"
+              />
+            </q-item-section>
+            <q-item-section>
+              <div
+                class="text-subtitle2 text-weight-bold text-primary flex items-center"
+              >
+                Notificados y Visto Bueno (Enterado)
+                <q-badge color="teal" class="q-ml-sm">
+                  {{ notificadosList.length }}
+                </q-badge>
+              </div>
+            </q-item-section>
+            <q-item-section side>
+              <div
+                v-if="notificadosList.length > 0"
+                class="row items-center q-gutter-x-xs"
+              >
+                <q-badge
+                  v-if="notificadosSummary.si > 0"
+                  color="positive"
+                  class="text-weight-bold"
+                >
+                  SÍ: {{ notificadosSummary.si }}
+                </q-badge>
+                <q-badge
+                  v-if="notificadosSummary.no > 0"
+                  color="negative"
+                  class="text-weight-bold"
+                >
+                  NO: {{ notificadosSummary.no }}
+                </q-badge>
+                <q-badge
+                  v-if="notificadosSummary.pendiente > 0"
+                  color="amber-9"
+                  text-color="white"
+                  class="text-weight-bold"
+                >
+                  Pendiente: {{ notificadosSummary.pendiente }}
+                </q-badge>
+              </div>
+            </q-item-section>
+          </template>
+
+          <q-separator />
+
+          <div
+            v-if="notificadosList.length === 0"
+            class="q-pa-md text-center text-grey-6"
+          >
+            <q-icon name="notifications_off" size="28px" class="q-mb-xs" />
+            <div class="text-caption">
+              No hay notificados registrados en esta solicitud.
+            </div>
+          </div>
+
+          <q-markup-table v-else flat dense separator="horizontal">
+            <thead>
+              <tr class="bg-grey-1 text-grey-8">
+                <th class="text-left" style="width: 240px">Notificado</th>
+                <th class="text-left" style="width: 240px">
+                  Sucursal / Depto a Cargo
+                </th>
+                <th class="text-left" style="width: 165px">Visto Bueno (Vo.Bo.)</th>
+                <th class="text-left">Comentarios</th>
+                <th class="text-left" style="width: 165px">Fecha Enterado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="not in notificadosList"
+                :key="not.id || not.notificado_id"
+              >
+                <td>
+                  <div class="text-weight-medium text-dark flex items-center">
+                    <q-icon
+                      name="person"
+                      size="16px"
+                      color="teal"
+                      class="q-mr-xs"
+                    />
+                    <span>
+                      {{
+                        not.notificado?.nombreCompleto ||
+                        `Empleado #${not.notificado_id}`
+                      }}
+                    </span>
+                  </div>
+                  <div
+                    v-if="not.notificado?.correo_institucional"
+                    class="text-caption text-grey-6 q-ml-md"
+                  >
+                    {{ not.notificado.correo_institucional }}
+                  </div>
+                </td>
+                <td style="white-space: normal">
+                  <div
+                    v-if="Array.isArray(not.a_cargo) && not.a_cargo.length > 0"
+                    class="row q-gutter-xs"
+                  >
+                    <q-badge
+                      v-for="(itemCargo, idx) in not.a_cargo"
+                      :key="idx"
+                      :color="
+                        itemCargo.tipo === 'sucursal'
+                          ? 'indigo-1'
+                          : 'blue-grey-1'
+                      "
+                      :text-color="
+                        itemCargo.tipo === 'sucursal'
+                          ? 'indigo-10'
+                          : 'blue-grey-10'
+                      "
+                      class="text-weight-medium q-px-xs"
+                    >
+                      <q-icon
+                        :name="
+                          itemCargo.tipo === 'sucursal'
+                            ? 'store'
+                            : 'apartment'
+                        "
+                        size="12px"
+                        class="q-mr-xs"
+                      />
+                      {{ itemCargo.label }}
+                    </q-badge>
+                  </div>
+                  <span v-else class="text-caption text-grey-5">
+                    Notificado adicional
+                  </span>
+                </td>
+                <td>
+                  <q-badge
+                    v-if="not.vobo === true"
+                    color="positive"
+                    class="q-px-sm q-py-xs text-weight-bold"
+                  >
+                    <q-icon name="check_circle" size="13px" class="q-mr-xs" />
+                    Vo.Bo. (SÍ)
+                  </q-badge>
+                  <q-badge
+                    v-else-if="not.vobo === false"
+                    color="negative"
+                    class="q-px-sm q-py-xs text-weight-bold"
+                  >
+                    <q-icon name="cancel" size="13px" class="q-mr-xs" />
+                    No de acuerdo (NO)
+                  </q-badge>
+                  <q-badge
+                    v-else
+                    color="amber-9"
+                    text-color="white"
+                    class="q-px-sm q-py-xs text-weight-bold"
+                  >
+                    <q-icon name="schedule" size="13px" class="q-mr-xs" />
+                    Pendiente
+                  </q-badge>
+                </td>
+                <td style="white-space: normal">
+                  <span v-if="not.comentarios" class="text-caption text-grey-9">
+                    {{ not.comentarios }}
+                  </span>
+                  <span v-else class="text-caption text-grey-5">-</span>
+                </td>
+                <td class="text-caption font-mono">
+                  <template
+                    v-if="not.vobo !== null && not.vobo !== undefined && not.updated_at"
+                  >
+                    <q-icon
+                      name="schedule"
+                      size="14px"
+                      class="q-mr-xs text-grey-7"
+                    />
+                    {{ formatFechaHora(not.updated_at) }}
+                  </template>
+                  <span v-else class="text-grey-5">-</span>
+                </td>
+              </tr>
+            </tbody>
+          </q-markup-table>
+        </q-expansion-item>
+      </q-card>
+
+      <!-- Desplegable: Modificaciones Procesadas (Autorizadas / Rechazadas) (solo Gasolina) -->
+      <q-card
+        v-if="onlyGasolina && modificacionesProcesadas.length > 0"
+        flat
+        bordered
+        class="bg-white q-mb-md"
+      >
+        <q-expansion-item
+          default-opened
+          header-class="bg-grey-2 text-primary"
+          expand-icon-class="text-primary"
+        >
+          <template v-slot:header>
+            <q-item-section avatar>
+              <q-avatar
+                icon="published_with_changes"
+                color="indigo"
+                text-color="white"
+                size="30px"
+              />
+            </q-item-section>
+            <q-item-section>
+              <div
+                class="text-subtitle2 text-weight-bold text-primary flex items-center"
+              >
+                Historial de Modificaciones (Ruta / Usuario Final)
+                <q-badge color="indigo" class="q-ml-sm">
+                  {{ modificacionesProcesadas.length }}
+                </q-badge>
+              </div>
+            </q-item-section>
+            <q-item-section side>
+              <div class="row items-center q-gutter-x-xs">
+                <q-badge
+                  v-if="modificacionesSummary.autorizada > 0"
+                  color="positive"
+                  class="text-weight-bold"
+                >
+                  Autorizadas: {{ modificacionesSummary.autorizada }}
+                </q-badge>
+                <q-badge
+                  v-if="modificacionesSummary.rechazada > 0"
+                  color="negative"
+                  class="text-weight-bold"
+                >
+                  Rechazadas: {{ modificacionesSummary.rechazada }}
+                </q-badge>
+              </div>
+            </q-item-section>
+          </template>
+
+          <q-separator />
+
+          <q-markup-table flat dense separator="horizontal">
+            <thead>
+              <tr class="bg-grey-1 text-grey-8">
+                <th class="text-left" style="width: 170px">Fecha / Solicitó</th>
+                <th class="text-left" style="width: 120px">Campo</th>
+                <th class="text-left">Valor Anterior → Valor Nuevo</th>
+                <th class="text-left" style="width: 230px">Comentarios</th>
+                <th class="text-left" style="width: 185px">Estatus</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="mod in modificacionesProcesadas" :key="mod.id">
+                <td class="text-caption" style="white-space: normal">
+                  <div class="font-mono text-grey-8">
+                    {{ formatFechaHora(mod.created_at) }}
+                  </div>
+                  <div class="text-weight-medium text-dark">
+                    {{
+                      mod.solicitante?.nombreCompleto ||
+                      `Empleado #${mod.solicitado_por}`
+                    }}
+                  </div>
+                </td>
+                <td>
+                  <q-badge
+                    :color="mod.campo === 'recorrido_url' ? 'primary' : 'indigo'"
+                    class="q-px-sm text-weight-bold"
+                  >
+                    <q-icon
+                      :name="mod.campo === 'recorrido_url' ? 'route' : 'person'"
+                      size="12px"
+                      class="q-mr-xs"
+                    />
+                    {{ mod.campo === "recorrido_url" ? "Ruta" : "Usuario Final" }}
+                  </q-badge>
+                </td>
+                <td style="white-space: normal">
+                  <div class="column q-gutter-y-xs text-caption">
+                    <div>
+                      <span class="text-grey-7">Anterior: </span>
+                      <template v-if="mod.campo === 'recorrido_url'">
+                        <a
+                          v-if="mod.valor_antiguo"
+                          :href="mod.valor_antiguo"
+                          target="_blank"
+                          class="text-grey-8"
+                        >
+                          Ver ruta anterior
+                        </a>
+                        <span v-else class="text-grey-5">Sin ruta</span>
+                      </template>
+                      <span v-else class="text-grey-8">
+                        {{ mod.valor_antiguo_label || "Sin asignar" }}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="text-grey-7">Nuevo: </span>
+                      <template v-if="mod.campo === 'recorrido_url'">
+                        <a
+                          v-if="mod.valor_nuevo"
+                          :href="mod.valor_nuevo"
+                          target="_blank"
+                          class="text-primary text-weight-bold"
+                        >
+                          Ver ruta nueva
+                        </a>
+                        <span v-else class="text-grey-5">-</span>
+                      </template>
+                      <strong v-else class="text-indigo-10">
+                        {{ mod.valor_nuevo_label || mod.valor_nuevo }}
+                      </strong>
+                    </div>
+                  </div>
+                </td>
+                <td class="text-caption" style="white-space: normal">
+                  <div v-if="mod.comentarios" class="text-grey-9">
+                    <span class="text-grey-7">Motivo: </span>
+                    {{ mod.comentarios }}
+                  </div>
+                  <div
+                    v-if="mod.comentarios_autorizacion"
+                    class="q-mt-xs"
+                    :class="
+                      mod.autorizado === false
+                        ? 'text-negative'
+                        : 'text-positive'
+                    "
+                  >
+                    <span class="text-weight-bold">Respuesta: </span>
+                    {{ mod.comentarios_autorizacion }}
+                  </div>
+                  <span
+                    v-if="!mod.comentarios && !mod.comentarios_autorizacion"
+                    class="text-grey-5"
+                  >
+                    -
+                  </span>
+                </td>
+                <td style="white-space: normal">
+                  <div>
+                    <q-badge
+                      v-if="mod.autorizado === true"
+                      color="positive"
+                      class="q-px-sm q-py-xs text-weight-bold"
+                    >
+                      <q-icon name="check_circle" size="12px" class="q-mr-xs" />
+                      Autorizada
+                    </q-badge>
+                    <q-badge
+                      v-else
+                      color="negative"
+                      class="q-px-sm q-py-xs text-weight-bold"
+                    >
+                      <q-icon name="cancel" size="12px" class="q-mr-xs" />
+                      Rechazada
+                    </q-badge>
+                  </div>
+                  <div class="text-caption text-grey-7 q-mt-xs">
+                    <div v-if="mod.autorizador?.nombreCompleto">
+                      {{ mod.autorizador.nombreCompleto }}
+                    </div>
+                    <div v-if="mod.fecha_autorizado" class="font-mono">
+                      {{ formatFechaHora(mod.fecha_autorizado) }}
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </q-markup-table>
+        </q-expansion-item>
+      </q-card>
+
       <!-- Desplegable: Historial de Servicios de la Unidad (Dashboard) -->
       <q-card flat bordered class="bg-white q-mb-md">
         <q-expansion-item
-          :default-opened="!onlyGasolina"
+          v-model="historyExpanded"
           header-class="bg-grey-2 text-primary"
           expand-icon-class="text-primary"
         >
@@ -1786,11 +2469,20 @@
                     : "Historial de Servicios de la Unidad (Dashboard)"
                 }}
                 <q-badge
+                  v-if="hasLoadedHistory || dashboardOrdersCount > 0"
                   :color="onlyGasolina ? 'amber-9' : 'indigo-8'"
                   class="q-ml-sm"
                 >
                   {{ dashboardOrdersCount }}
                   órdenes registradas
+                </q-badge>
+                <q-badge
+                  v-else
+                  outline
+                  :color="onlyGasolina ? 'amber-9' : 'indigo-8'"
+                  class="q-ml-sm"
+                >
+                  Clic para cargar
                 </q-badge>
               </div>
             </q-item-section>
@@ -1807,6 +2499,7 @@
           <q-separator />
 
           <vehicle-services-dashboard
+            v-if="historyExpanded"
             :vehicle="vehicleHistory || service?.vehicle"
             :loading="loadingHistory"
             :only-gasolina="onlyGasolina"
@@ -2295,18 +2988,35 @@
   <q-dialog v-model="showFotoKmModal">
     <q-card style="width: 780px; max-width: 96vw">
       <q-card-section
-        class="row items-center justify-between bg-primary text-white q-py-sm"
+        class="row items-center justify-between text-white q-py-sm"
+        :class="evidenciaPreviewMode === 'ticket' ? 'bg-teal' : 'bg-primary'"
       >
         <div class="row items-center q-gutter-x-sm">
-          <q-icon name="photo_camera" size="22px" />
+          <q-icon
+            :name="
+              evidenciaPreviewMode === 'ticket'
+                ? 'receipt_long'
+                : 'photo_camera'
+            "
+            size="22px"
+          />
           <div>
             <div class="text-subtitle1 text-weight-bold">
-              Evidencia de Kilometraje - Solicitud #{{ service?.id }} ({{
+              {{
+                evidenciaPreviewMode === "ticket"
+                  ? "Evidencia de Ticket"
+                  : "Evidencia de Kilometraje"
+              }}
+              - Solicitud #{{ service?.id }} ({{
                 service?.vehicle?.placas || "S/P"
               }})
             </div>
             <div class="text-caption text-blue-1">
-              Verifica que el odómetro coincida con el kilometraje capturado
+              {{
+                evidenciaPreviewMode === "ticket"
+                  ? "Ticket de carga de combustible"
+                  : "Verifica que el odómetro coincida con el kilometraje capturado"
+              }}
             </div>
           </div>
         </div>
@@ -2314,6 +3024,7 @@
       </q-card-section>
 
       <q-card-section
+        v-if="evidenciaPreviewMode !== 'ticket'"
         class="q-py-sm q-px-md bg-amber-1 row items-center justify-between"
       >
         <div class="text-subtitle2 text-grey-9">
@@ -2332,36 +3043,169 @@
       <q-separator />
 
       <q-card-section class="q-pa-sm bg-grey-10 flex flex-center">
+        <iframe
+          v-if="currentEvidenciaUrl && isPdfSource(currentEvidenciaUrl)"
+          :src="currentEvidenciaUrl"
+          title="Evidencia PDF"
+          style="width: 100%; height: 72vh; border: 0; background: #fff"
+        />
         <img
-          v-if="service?.foto_km_url"
-          :src="service.foto_km_url"
-          alt="Foto Kilometraje"
+          v-else-if="currentEvidenciaUrl"
+          :src="currentEvidenciaUrl"
+          alt="Evidencia"
           style="max-width: 100%; max-height: 72vh; object-fit: contain"
         />
       </q-card-section>
 
       <q-card-actions align="between" class="bg-grey-2 q-px-md">
         <q-btn
-          v-if="service?.foto_km_url"
+          v-if="currentEvidenciaUrl"
           flat
           dense
           no-caps
           color="primary"
           icon="open_in_new"
-          label="Abrir imagen en pestaña nueva"
+          :label="
+            isPdfSource(currentEvidenciaUrl)
+              ? 'Abrir PDF en pestaña nueva'
+              : 'Abrir imagen en pestaña nueva'
+          "
           type="a"
-          :href="service.foto_km_url"
+          :href="currentEvidenciaUrl"
           target="_blank"
         />
         <q-btn flat label="Cerrar" color="grey-8" v-close-popup />
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <!-- Modal: Autorizar / Rechazar Modificación de Solicitud -->
+  <q-dialog v-model="showAuthModModal" persistent>
+    <q-card style="width: 520px; max-width: 95vw">
+      <q-card-section
+        class="row items-center text-white q-py-sm"
+        :class="authModForm.autorizado ? 'bg-positive' : 'bg-negative'"
+      >
+        <q-avatar
+          :icon="authModForm.autorizado ? 'check_circle' : 'cancel'"
+          color="white"
+          :text-color="authModForm.autorizado ? 'positive' : 'negative'"
+          size="32px"
+        />
+        <div class="q-ml-sm">
+          <div class="text-subtitle1 text-weight-bold">
+            {{
+              authModForm.autorizado
+                ? "Autorizar Modificación"
+                : "Rechazar Modificación"
+            }}
+          </div>
+          <div class="text-caption" style="opacity: 0.9">
+            Campo:
+            {{
+              selectedModificacion?.campo === "recorrido_url"
+                ? "Ruta (Google Maps)"
+                : "Usuario Final"
+            }}
+          </div>
+        </div>
+        <q-space />
+        <q-btn
+          icon="close"
+          flat
+          round
+          dense
+          v-close-popup
+          :disable="savingAuthMod"
+        />
+      </q-card-section>
+
+      <q-form ref="authModFormRef" @submit.prevent="submitAuthModificacion">
+        <q-card-section class="q-gutter-y-sm">
+          <div class="bg-grey-1 q-pa-sm rounded-borders text-caption" style="border: 1px solid #e0e0e0">
+            <div>
+              <span class="text-grey-7">Anterior: </span>
+              <strong>{{ selectedModificacion?.valor_antiguo_label || "Sin valor" }}</strong>
+            </div>
+            <div class="q-mt-xs">
+              <span class="text-grey-7">Nuevo: </span>
+              <strong class="text-indigo-10">
+                {{
+                  selectedModificacion?.valor_nuevo_label ||
+                  selectedModificacion?.valor_nuevo
+                }}
+              </strong>
+            </div>
+            <div v-if="selectedModificacion?.comentarios" class="q-mt-xs text-grey-8">
+              <span class="text-grey-7">Motivo solicitante: </span>
+              {{ selectedModificacion.comentarios }}
+            </div>
+          </div>
+
+          <q-checkbox
+            v-if="pendingSameGroupCount > 1"
+            v-model="authModForm.aplicar_grupo"
+            dense
+            :label="`Aplicar esta misma decisión a los ${pendingSameGroupCount} cambios enviados en el mismo grupo`"
+          />
+
+          <q-input
+            v-model="authModForm.comentarios_autorizacion"
+            type="textarea"
+            outlined
+            dense
+            autogrow
+            :rows="3"
+            :label="
+              authModForm.autorizado
+                ? 'Comentarios de autorización (opcional)'
+                : 'Motivo del rechazo (obligatorio) *'
+            "
+            :rules="[
+              (val) =>
+                authModForm.autorizado ||
+                (Boolean(val) && String(val).trim().length > 0) ||
+                'Debe indicar el motivo cuando rechaza una modificación.',
+            ]"
+            counter
+            maxlength="1000"
+          />
+        </q-card-section>
+
+        <q-separator />
+
+        <q-card-actions align="right" class="bg-grey-1 q-pa-sm">
+          <q-btn
+            flat
+            label="Cancelar"
+            color="grey-8"
+            v-close-popup
+            :disable="savingAuthMod"
+          />
+          <q-btn
+            type="submit"
+            unelevated
+            :color="authModForm.autorizado ? 'positive' : 'negative'"
+            :icon="authModForm.autorizado ? 'check' : 'close'"
+            :label="
+              authModForm.autorizado
+                ? 'Confirmar Autorización'
+                : 'Confirmar Rechazo'
+            "
+            class="text-weight-bold q-px-md"
+            :loading="savingAuthMod"
+          />
+        </q-card-actions>
+      </q-form>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, defineAsyncComponent } from "vue";
 import { date, useQuasar } from "quasar";
+import { api } from "src/boot/axios";
+import { isPdfSource } from "src/utils/imageToCompressedPdf";
 import {
   sendRequest,
   dataIncomplete,
@@ -2369,7 +3213,10 @@ import {
   checkPuestoIncludes,
   checkRole,
 } from "src/boot/functions";
-import VehicleServicesDashboard from "src/components/Vehicle/VehicleServicesDashboard.vue";
+
+const VehicleServicesDashboard = defineAsyncComponent(() =>
+  import("src/components/Vehicle/VehicleServicesDashboard.vue")
+);
 
 const props = defineProps({
   service: {
@@ -2386,21 +3233,43 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["authorized", "reviewed", "edit"]);
+const emit = defineEmits(["authorized", "reviewed", "edit", "modificacion-updated"]);
+
+const VEHICLE_HISTORY_CACHE_TTL_MS = 2 * 60 * 1000;
+const vehicleHistoryCache = new Map();
 
 const vehicleHistory = ref(null);
 const loadingHistory = ref(false);
+const hasLoadedHistory = ref(false);
+const historyExpanded = ref(!props.onlyGasolina);
 
-const loadVehicleHistory = async (vehicleId) => {
-  if (!vehicleId) {
+const loadVehicleHistory = async (vehicleId, { force = false } = {}) => {
+  const id = Number(vehicleId || 0);
+  if (!id) {
     vehicleHistory.value = null;
+    hasLoadedHistory.value = false;
     return;
   }
+
+  const cached = vehicleHistoryCache.get(id);
+  if (
+    !force &&
+    cached &&
+    Date.now() - cached.ts < VEHICLE_HISTORY_CACHE_TTL_MS
+  ) {
+    vehicleHistory.value = cached.data;
+    hasLoadedHistory.value = true;
+    return;
+  }
+
   loadingHistory.value = true;
   try {
-    const res = await sendRequest("GET", null, `/api/vehicle/${vehicleId}`, "");
+    const response = await api.get(`/api/vehicle/${id}`);
+    const res = response?.data?.data ?? response?.data;
     if (res) {
       vehicleHistory.value = res;
+      hasLoadedHistory.value = true;
+      vehicleHistoryCache.set(id, { data: res, ts: Date.now() });
     }
   } catch (e) {
     console.error("Error al cargar historial del vehículo:", e);
@@ -2460,12 +3329,28 @@ const dashboardOrdersCount = computed(() => {
 });
 
 watch(
-  () => props.service?.vehicle_id || props.service?.vehicle?.id,
-  (newId) => {
-    if (newId) {
-      loadVehicleHistory(newId);
-    } else {
+  [() => props.service?.vehicle_id || props.service?.vehicle?.id, historyExpanded],
+  ([newId, isExpanded], [oldId]) => {
+    const id = Number(newId || 0);
+    if (!id) {
       vehicleHistory.value = null;
+      hasLoadedHistory.value = false;
+      return;
+    }
+
+    if (Number(oldId || 0) !== id) {
+      const cached = vehicleHistoryCache.get(id);
+      if (cached && Date.now() - cached.ts < VEHICLE_HISTORY_CACHE_TTL_MS) {
+        vehicleHistory.value = cached.data;
+        hasLoadedHistory.value = true;
+      } else {
+        vehicleHistory.value = null;
+        hasLoadedHistory.value = false;
+      }
+    }
+
+    if (isExpanded) {
+      loadVehicleHistory(id);
     }
   },
   { immediate: true }
@@ -2491,6 +3376,18 @@ const autorizacionForm = ref({
 const selectedQuotes = ref({});
 const confirmAuthModal = ref(false);
 const showFotoKmModal = ref(false);
+const evidenciaPreviewMode = ref("foto_km"); // 'foto_km' | 'ticket'
+
+const currentEvidenciaUrl = computed(() => {
+  return evidenciaPreviewMode.value === "ticket"
+    ? props.service?.ticket_url || null
+    : props.service?.foto_km_url || null;
+});
+
+const openEvidenciaPreview = (mode) => {
+  evidenciaPreviewMode.value = mode;
+  showFotoKmModal.value = true;
+};
 
 const estatusNombre = computed(() => {
   return (props.service?.estatus?.nombre || "").trim().toLowerCase();
@@ -2563,7 +3460,14 @@ const canAuthorizeGasolina = computed(() => {
   );
 });
 
+const isCancelada = computed(() => {
+  return (
+    (props.service?.estatus?.nombre || "").trim().toLowerCase() === "cancelada"
+  );
+});
+
 const canShowDirectorAuth = computed(() => {
+  if (isCancelada.value) return false;
   if (props.onlyGasolina) {
     return canAuthorizeGasolina.value;
   }
@@ -3058,6 +3962,123 @@ const isCotizacionVigente = (fechaStr) => {
     return vigencia.getTime() >= hoy.getTime();
   }
   return true;
+};
+
+const notificadosList = computed(() => {
+  return Array.isArray(props.service?.notificados)
+    ? props.service.notificados
+    : [];
+});
+
+const notificadosSummary = computed(() => {
+  let si = 0;
+  let no = 0;
+  let pendiente = 0;
+  notificadosList.value.forEach((n) => {
+    if (n?.vobo === true) si += 1;
+    else if (n?.vobo === false) no += 1;
+    else pendiente += 1;
+  });
+  return { si, no, pendiente };
+});
+
+const modificacionesList = computed(() => {
+  return Array.isArray(props.service?.modificaciones)
+    ? props.service.modificaciones
+    : [];
+});
+
+const modificacionesPendientes = computed(() => {
+  return modificacionesList.value.filter(
+    (m) => m?.autorizado === null || m?.autorizado === undefined
+  );
+});
+
+const modificacionesProcesadas = computed(() => {
+  return modificacionesList.value.filter(
+    (m) => m?.autorizado === true || m?.autorizado === false
+  );
+});
+
+const modificacionesSummary = computed(() => {
+  let pendiente = 0;
+  let autorizada = 0;
+  let rechazada = 0;
+  modificacionesList.value.forEach((m) => {
+    if (m?.autorizado === true) autorizada += 1;
+    else if (m?.autorizado === false) rechazada += 1;
+    else pendiente += 1;
+  });
+  return { pendiente, autorizada, rechazada };
+});
+
+const showAuthModModal = ref(false);
+const selectedModificacion = ref(null);
+const authModFormRef = ref(null);
+const savingAuthMod = ref(false);
+const authModForm = ref({
+  autorizado: true,
+  comentarios_autorizacion: "",
+  aplicar_grupo: false,
+});
+
+const pendingSameGroupCount = computed(() => {
+  const grp = selectedModificacion.value?.grupo_uuid;
+  if (!grp) return 0;
+  return modificacionesList.value.filter(
+    (m) =>
+      m.grupo_uuid === grp &&
+      (m.autorizado === null || m.autorizado === undefined)
+  ).length;
+});
+
+const openAuthModModal = (mod, autorizado) => {
+  selectedModificacion.value = mod;
+  authModForm.value = {
+    autorizado: Boolean(autorizado),
+    comentarios_autorizacion: "",
+    aplicar_grupo: false,
+  };
+  showAuthModModal.value = true;
+};
+
+const submitAuthModificacion = async () => {
+  if (!selectedModificacion.value?.id) return;
+  if (authModFormRef.value) {
+    const valid = await authModFormRef.value.validate();
+    if (!valid) return;
+  }
+  const comentariosTrim = String(
+    authModForm.value.comentarios_autorizacion || ""
+  ).trim();
+  if (!authModForm.value.autorizado && !comentariosTrim) {
+    $q.notify({
+      type: "warning",
+      message: "Debe indicar el motivo cuando rechaza una modificación.",
+      position: "top",
+    });
+    return;
+  }
+
+  savingAuthMod.value = true;
+  try {
+    const res = await sendRequest(
+      "POST",
+      {
+        autorizado: authModForm.value.autorizado,
+        comentarios_autorizacion: comentariosTrim || null,
+        aplicar_grupo: authModForm.value.aplicar_grupo,
+      },
+      `/api/gasolina/modificaciones/${selectedModificacion.value.id}/autorizar`,
+      ""
+    );
+    if (res) {
+      showAuthModModal.value = false;
+      emit("modificacion-updated", res);
+    }
+  } finally {
+    savingAuthMod.value = false;
+  }
 };
 
 const bitacoraList = computed(() => {

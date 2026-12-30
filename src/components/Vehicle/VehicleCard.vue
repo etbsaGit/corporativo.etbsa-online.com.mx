@@ -76,19 +76,26 @@
                 }}
               </div>
             </div>
-            <div class="col-12 col-sm-4">
+            <div class="col-12 col-sm-6">
               <div class="text-caption text-grey-7">Tipo:</div>
               <div class="text-body1 text-weight-medium">
                 {{ vehicle?.tipo?.nombre || 'No definido' }}
               </div>
             </div>
-            <div class="col-12 col-sm-4">
+            <div class="col-12 col-sm-6">
+              <div class="text-caption text-grey-7">Tipo de combustible:</div>
+              <div class="text-body1 text-weight-medium">
+                <q-icon name="local_gas_station" size="xs" color="grey-7" class="q-mr-xs" />
+                {{ vehicle?.tipo_combustible?.nombre || 'No definido' }}
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
               <div class="text-caption text-grey-7">Versión:</div>
               <div class="text-body1 text-weight-medium">
                 {{ vehicle?.version || 'No definida' }}
               </div>
             </div>
-            <div class="col-12 col-sm-4">
+            <div class="col-12 col-sm-6">
               <div class="text-caption text-grey-7">Año:</div>
               <div class="text-body1 text-weight-medium">
                 {{ vehicle?.anio || 'No definido' }}

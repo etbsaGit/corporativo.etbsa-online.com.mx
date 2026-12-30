@@ -146,7 +146,7 @@
             </q-select>
           </div>
 
-          <div class="col-12 col-sm-5">
+          <div class="col-12 col-sm-6">
             <q-select
               v-model="formVehicle.tipo_id"
               :options="filteredTypes"
@@ -181,7 +181,41 @@
             </q-select>
           </div>
 
-          <div class="col-12 col-sm-4">
+          <div class="col-12 col-sm-6">
+            <q-select
+              v-model="formVehicle.tipo_combustible_id"
+              :options="filteredTiposCombustible"
+              :loading="loadingForms"
+              label="Tipo de combustible"
+              option-value="id"
+              option-label="nombre"
+              option-disable="inactive"
+              emit-value
+              map-options
+              use-input
+              input-debounce="0"
+              @filter="filterTiposCombustibleFn"
+              transition-show="jump-up"
+              transition-hide="jump-up"
+              clearable
+              outlined
+              dense
+              options-dense
+              bg-color="white"
+              hide-bottom-space
+            >
+              <template v-slot:prepend>
+                <q-icon name="local_gas_station" color="primary" />
+              </template>
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey">Sin resultados</q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
+
+          <div class="col-12 col-sm-8">
             <q-input
               v-model="formVehicle.version"
               outlined
@@ -197,7 +231,7 @@
             </q-input>
           </div>
 
-          <div class="col-12 col-sm-3">
+          <div class="col-12 col-sm-4">
             <q-input
               v-model.number="formVehicle.anio"
               type="number"
@@ -359,6 +393,8 @@ const modelos = ref([]);
 const filteredModelos = ref([]);
 const types = ref([]);
 const filteredTypes = ref([]);
+const tiposCombustible = ref([]);
+const filteredTiposCombustible = ref([]);
 
 const myForm = ref(null);
 
@@ -370,6 +406,7 @@ const formVehicle = ref({
   marca_id: vehicle ? vehicle.marca_id : null,
   modelo_id: vehicle ? vehicle.modelo_id : null,
   tipo_id: vehicle ? vehicle.tipo_id : null,
+  tipo_combustible_id: vehicle ? vehicle.tipo_combustible_id : null,
   version: vehicle ? vehicle.version : null,
   anio: vehicle ? vehicle.anio : null,
   departamento_id: vehicle ? vehicle.departamento_id : null,
@@ -419,6 +456,21 @@ const filterTypesFn = (val, update) => {
     const q = val.toLowerCase();
     filteredTypes.value = types.value.filter(
       (t) => t.nombre && t.nombre.toLowerCase().includes(q)
+    );
+  });
+};
+
+const filterTiposCombustibleFn = (val, update) => {
+  if (val === "") {
+    update(() => {
+      filteredTiposCombustible.value = tiposCombustible.value;
+    });
+    return;
+  }
+  update(() => {
+    const q = val.toLowerCase();
+    filteredTiposCombustible.value = tiposCombustible.value.filter(
+      (c) => c.nombre && c.nombre.toLowerCase().includes(q)
     );
   });
 };
@@ -481,6 +533,8 @@ const applyCatalogs = (res) => {
   filteredModelos.value = modelos.value;
   types.value = res?.tipos || [];
   filteredTypes.value = types.value;
+  tiposCombustible.value = res?.tipos_combustible || [];
+  filteredTiposCombustible.value = tiposCombustible.value;
 };
 
 const getForms = async () => {

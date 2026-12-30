@@ -38,6 +38,7 @@ import VacationCalendar from "src/components/Vacation/VacationCalendar.vue";
 import VacationReport from "src/components/Vacation/VacationReport.vue";
 import VacationForce from "src/components/Vacation/VacationForce.vue";
 import VacationReportEmployee from "src/components/Vacation/VacationReportEmployee.vue";
+import VacationReportFlexible from "src/components/Vacation/VacationReportFlexible.vue";
 import { checkRole } from "src/boot/functions";
 
 const tab = ref("myVacation");
@@ -47,6 +48,12 @@ const allTabs = [
   { name: "myVacation", label: "Mis vacaciones", component: MyVacationIndex },
   { name: "vacationsRH", label: "Vacaciones", component: VacationAll },
   { name: "calendar", label: "Calendario", component: VacationCalendar },
+  {
+    name: "reportFlexible",
+    label: "Reporte de vacaciones",
+    component: VacationReportFlexible,
+    role: "RRHH",
+  },
   {
     name: "report",
     label: "Reporte por sucursal",

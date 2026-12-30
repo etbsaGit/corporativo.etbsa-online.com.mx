@@ -463,6 +463,22 @@
         clickable
         dense
         v-ripple
+        to="/bidones"
+        :active="link === 'bidones'"
+        @click="link = 'bidones'"
+        active-class="my-menu-link"
+      >
+        <q-item-section avatar>
+          <q-icon name="oil_barrel" />
+        </q-item-section>
+
+        <q-item-section>Bidones</q-item-section>
+      </q-item>
+      <q-item
+        v-if="checkRole('cc') || checkRole('Admin')"
+        clickable
+        dense
+        v-ripple
         to="/vehicles-dashboard"
         :active="link === 'vehicles-dashboard'"
         @click="link = 'vehicles-dashboard'"

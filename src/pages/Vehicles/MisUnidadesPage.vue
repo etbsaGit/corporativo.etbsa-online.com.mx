@@ -411,7 +411,11 @@
             </div>
             <div class="text-caption text-grey-7">
               {{
-                [props.row.tipo?.nombre, props.row.version]
+                [
+                  props.row.tipo?.nombre,
+                  props.row.version,
+                  props.row.tipo_combustible?.nombre,
+                ]
                   .filter(Boolean)
                   .join(" • ")
               }}
@@ -1187,6 +1191,8 @@ const gasolinaFixedVehicle = ref(null);
 const gasolinaCatalogs = ref({
   next_id: null,
   vehicles: [],
+  bidones: [],
+  tipos_combustible: [],
   empleados: [],
   sucursales_cargo: [],
   deptos_cargo: [],
@@ -1678,6 +1684,8 @@ const getGasolinaForms = async () => {
     gasolinaCatalogs.value = {
       next_id: res.next_id || null,
       vehicles: res.vehicles || [],
+      bidones: res.bidones || [],
+      tipos_combustible: res.tipos_combustible || [],
       empleados: res.empleados || [],
       sucursales_cargo: res.sucursales_cargo || [],
       deptos_cargo: res.deptos_cargo || [],

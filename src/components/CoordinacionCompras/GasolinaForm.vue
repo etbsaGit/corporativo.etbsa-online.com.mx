@@ -2,23 +2,101 @@
   <q-form ref="myForm" greedy class="q-pa-xs">
     <!-- Encabezado / Título del Formulario -->
     <div
-      class="text-subtitle1 text-weight-bold text-primary q-mb-sm flex items-center justify-between"
+      class="text-subtitle1 text-weight-bold text-primary q-mb-xs flex items-center"
     >
-      <div class="flex items-center">
-        <q-icon
-          name="local_gas_station"
-          size="sm"
-          class="q-mr-xs text-amber-9"
-        />
-        Datos de la Solicitud de Dispersión de Gasolina
-      </div>
+      <q-icon
+        :name="isBidon ? 'oil_barrel' : 'local_gas_station'"
+        size="sm"
+        class="q-mr-xs text-amber-9"
+      />
+      Datos de la Solicitud de Dispersión de Gasolina
+    </div>
+
+    <div class="q-mb-sm flex justify-start">
+      <q-btn-toggle
+        v-model="formGasolina.tipo_destino"
+        unelevated
+        rounded
+        dense
+        no-caps
+        toggle-color="primary"
+        color="grey-3"
+        text-color="grey-9"
+        :options="[
+          { label: 'Vehículo', value: 'vehiculo', icon: 'directions_car' },
+          { label: 'Bidón', value: 'bidon', icon: 'oil_barrel' },
+        ]"
+        @update:model-value="onTipoDestinoChange"
+      />
     </div>
 
     <q-card flat bordered class="bg-grey-1 q-mb-md">
       <q-card-section class="q-pa-md">
         <div class="row q-col-gutter-md">
+          <!-- 1A. Bidón (solo cuando tipo_destino === 'bidon') -->
+          <div v-if="isBidon" class="col-12 col-md-8">
+            <q-select
+              v-model="formGasolina.bidon_id"
+              :options="filteredBidones"
+              :loading="loadingBidones"
+              label="Bidón *"
+              option-value="id"
+              :option-label="
+                (b) =>
+                  b
+                    ? `${b.bidon || 'Bidón'} - ${b.etiqueta || 'S/E'} (Edenred: ${
+                        b.edenred_id || 'N/A'
+                      })`
+                    : ''
+              "
+              emit-value
+              map-options
+              use-input
+              input-debounce="0"
+              @filter="filterBidonesFn"
+              outlined
+              dense
+              options-dense
+              clearable
+              bg-color="white"
+              :rules="[(val) => !!val || 'Seleccione un bidón']"
+            >
+              <template v-slot:prepend>
+                <q-icon name="oil_barrel" color="amber-9" />
+              </template>
+              <template v-slot:option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section>
+                    <q-item-label class="text-weight-bold">
+                      {{ scope.opt.bidon }}
+                      <q-badge color="primary" outline class="q-ml-xs">
+                        {{ scope.opt.etiqueta }}
+                      </q-badge>
+                    </q-item-label>
+                    <q-item-label caption>
+                      Edenred: <strong>{{ scope.opt.edenred_id }}</strong>
+                      &bull; Sucursal:
+                      {{ scope.opt.sucursal?.nombre || "N/A" }} &bull; Depto:
+                      {{ scope.opt.departamento?.nombre || "N/A" }}
+                      <span v-if="scope.opt.responsable?.nombreCompleto">
+                        &bull; Resp: {{ scope.opt.responsable.nombreCompleto }}
+                      </span>
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey">
+                    No se encontraron bidones
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
+
           <!-- 1. Vehículo / Unidad -->
-          <div class="col-12 col-md-6">
+          <div v-else class="col-12 col-md-6">
             <q-select
               v-model="formGasolina.vehicle_id"
               :options="filteredVehicles"
@@ -124,18 +202,35 @@
                 </span>
               </div>
             </div>
+
+            <!-- Bloqueo: Solicitud anterior con evidencia pendiente (foto y/o KM) -->
+            <div
+              v-if="pendingEvidenceForSelectedVehicle"
+              class="q-mt-xs q-px-sm q-py-xs rounded-borders bg-red-1 text-negative row items-center no-wrap q-gutter-x-xs border-negative"
+            >
+              <q-icon name="block" size="18px" color="negative" />
+              <span class="text-caption text-weight-medium">
+                No se puede hacer otra solicitud de dispersión para este
+                vehículo: la solicitud anterior
+                <strong>#{{ pendingEvidenceForSelectedVehicle.id }}</strong>
+                tiene pendiente completar su evidencia ({{
+                  pendingEvidenceMissingText
+                }}).
+              </span>
+            </div>
           </div>
 
           <!-- 2. Kilometraje de Carga (KM Evento) -->
-          <div class="col-12 col-sm-6 col-md-3">
+          <div v-if="!isBidon" class="col-12 col-sm-6 col-md-3">
             <q-input
               v-model.number="formGasolina.km_evento"
               type="number"
               :min="ultimoKmUnidad > 0 ? ultimoKmUnidad : 0"
-              label="Kilometraje Actual (KM) *"
+              label="Kilometraje Actual (KM) (Opcional)"
               suffix="km"
               outlined
               dense
+              clearable
               bg-color="white"
               reactive-rules
               :rules="[validateKm]"
@@ -147,7 +242,11 @@
           </div>
 
           <!-- 3. Litros Solicitados -->
-          <div class="col-12 col-sm-6 col-md-3">
+          <div
+            :class="
+              isBidon ? 'col-12 col-sm-6 col-md-4' : 'col-12 col-sm-6 col-md-3'
+            "
+          >
             <q-input
               v-model.number="formGasolina.lts_solicitados"
               type="number"
@@ -272,7 +371,7 @@
           </div>
 
           <!-- 6. URL del Recorrido (Google Maps) -->
-          <div class="col-12 col-sm-6 col-md-4">
+          <div v-if="!isBidon" class="col-12 col-sm-6 col-md-4">
             <q-input
               ref="recorridoUrlInput"
               v-model="formGasolina.recorrido_url"
@@ -309,6 +408,419 @@
                 </q-btn>
               </template>
             </q-input>
+          </div>
+
+          <!-- 6.0 Tipo de Combustible -->
+          <div
+            :class="
+              !isBidon && canSelectUsuarioFinalDirectly
+                ? 'col-12 col-sm-6 col-md-3'
+                : 'col-12 col-sm-6 col-md-4'
+            "
+          >
+            <q-select
+              v-model="formGasolina.tipo_combustible_id"
+              :options="filteredTiposCombustible"
+              :loading="loadingTiposCombustible"
+              label="Tipo de Combustible *"
+              option-value="id"
+              option-label="nombre"
+              option-disable="inactive"
+              emit-value
+              map-options
+              :use-input="!isTipoCombustibleLocked"
+              input-debounce="0"
+              @filter="filterTiposCombustibleFn"
+              outlined
+              dense
+              options-dense
+              :clearable="!isTipoCombustibleLocked"
+              :disable="isTipoCombustibleLocked"
+              :hint="
+                isTipoCombustibleLocked
+                  ? 'Asignado automáticamente por la unidad'
+                  : undefined
+              "
+              bg-color="white"
+              :rules="[
+                (val) => !!val || 'Seleccione el tipo de combustible',
+              ]"
+            >
+              <template v-slot:prepend>
+                <q-icon name="local_gas_station" color="primary" />
+              </template>
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey">
+                    No se encontraron tipos de combustible
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
+
+          <!-- 6.1 Usuario Final (Directo para Admin / Director administrativo / Coordinador de compras) -->
+          <div
+            v-if="!isBidon && canSelectUsuarioFinalDirectly"
+            class="col-12 col-sm-6 col-md-3"
+          >
+            <q-select
+              v-model="formGasolina.usuario_final_id"
+              :options="filteredUsuariosFinales"
+              label="Usuario Final *"
+              option-value="id"
+              option-label="nombreCompleto"
+              emit-value
+              map-options
+              use-input
+              input-debounce="0"
+              @filter="filterUsuariosFinalesFn"
+              outlined
+              dense
+              options-dense
+              clearable
+              bg-color="white"
+              :rules="[(val) => !!val || 'Seleccione el usuario final']"
+            >
+              <template v-slot:prepend>
+                <q-avatar
+                  v-if="selectedUsuarioFinal"
+                  size="26px"
+                  color="grey-3"
+                  text-color="grey-7"
+                >
+                  <img
+                    v-if="getEmpleadoPicture(selectedUsuarioFinal)"
+                    :src="getEmpleadoPicture(selectedUsuarioFinal)"
+                    :alt="selectedUsuarioFinal.nombreCompleto"
+                    style="object-fit: cover"
+                  />
+                  <q-icon v-else name="person" size="18px" />
+                </q-avatar>
+                <q-icon v-else name="person_pin" color="primary" />
+              </template>
+              <template v-slot:option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section avatar>
+                    <q-avatar size="34px" color="grey-3" text-color="grey-7">
+                      <img
+                        v-if="getEmpleadoPicture(scope.opt)"
+                        :src="getEmpleadoPicture(scope.opt)"
+                        :alt="scope.opt.nombreCompleto"
+                        style="object-fit: cover"
+                      />
+                      <q-icon v-else name="person" size="20px" />
+                    </q-avatar>
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="text-weight-medium">
+                      {{ scope.opt.nombreCompleto }}
+                    </q-item-label>
+                    <q-item-label
+                      v-if="
+                        getEntityDepartamentoNombre(scope.opt) ||
+                        getEntitySucursalNombre(scope.opt)
+                      "
+                      caption
+                    >
+                      {{
+                        [
+                          getEntityDepartamentoNombre(scope.opt),
+                          getEntitySucursalNombre(scope.opt),
+                        ]
+                          .filter(Boolean)
+                          .join(" • ")
+                      }}
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
+              <template v-slot:no-option>
+                <q-item>
+                  <q-item-section class="text-grey">
+                    No se encontraron empleados
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+          </div>
+
+          <!-- 6.2 OT -->
+          <div
+            :class="
+              !isBidon && canSelectUsuarioFinalDirectly
+                ? 'col-12 col-sm-6 col-md-3'
+                : isBidon
+                ? 'col-12 col-sm-6'
+                : 'col-12 col-sm-6 col-md-4'
+            "
+          >
+            <q-input
+              v-model="formGasolina.ot"
+              :label="isBidon ? 'OT *' : 'OT (Opcional)'"
+              placeholder="Ej. OT-12345"
+              maxlength="255"
+              outlined
+              dense
+              clearable
+              bg-color="white"
+              reactive-rules
+              :rules="[
+                (val) =>
+                  !isBidon ||
+                  (val && String(val).trim().length > 0) ||
+                  'La OT es obligatoria para bidón',
+              ]"
+            >
+              <template v-slot:prepend>
+                <q-icon name="assignment" color="grey-7" />
+              </template>
+            </q-input>
+          </div>
+
+          <!-- 6.3 N° Económico -->
+          <div
+            :class="
+              !isBidon && canSelectUsuarioFinalDirectly
+                ? 'col-12 col-sm-6 col-md-3'
+                : isBidon
+                ? 'col-12 col-sm-6'
+                : 'col-12 col-sm-6 col-md-4'
+            "
+          >
+            <q-input
+              v-model="formGasolina.n_eco"
+              :label="isBidon ? 'N° Económico *' : 'N° Económico (Opcional)'"
+              placeholder="Ej. ECO-001"
+              maxlength="255"
+              outlined
+              dense
+              clearable
+              bg-color="white"
+              reactive-rules
+              :rules="[
+                (val) =>
+                  !isBidon ||
+                  (val && String(val).trim().length > 0) ||
+                  'El N° Económico es obligatorio para bidón',
+              ]"
+            >
+              <template v-slot:prepend>
+                <q-icon name="confirmation_number" color="grey-7" />
+              </template>
+            </q-input>
+          </div>
+
+          <!-- 6.4 Usuario Final (con botones para usuarios estándar) -->
+          <div v-if="!isBidon && !canSelectUsuarioFinalDirectly" class="col-12">
+            <q-card
+              flat
+              bordered
+              class="bg-white"
+              :class="usuarioFinalError ? 'border-negative' : ''"
+            >
+              <q-card-section class="q-pa-sm">
+                <div
+                  class="row items-center justify-between q-mb-sm q-gutter-xs"
+                >
+                  <div
+                    class="text-subtitle2 text-weight-bold text-primary flex items-center"
+                  >
+                    <q-icon name="person_pin" size="18px" class="q-mr-xs" />
+                    Usuario Final *
+                  </div>
+                  <div class="row items-center q-gutter-sm">
+                    <q-btn
+                      :unelevated="usuarioFinalMode === 'yo'"
+                      :outline="usuarioFinalMode !== 'yo'"
+                      no-caps
+                      size="sm"
+                      color="primary"
+                      icon="person"
+                      label="La usaré Yo"
+                      class="text-weight-bold q-px-md"
+                      @click="selectUsuarioFinalMode('yo')"
+                    />
+                    <q-btn
+                      :unelevated="usuarioFinalMode === 'otro'"
+                      :outline="usuarioFinalMode !== 'otro'"
+                      no-caps
+                      size="sm"
+                      color="primary"
+                      icon="group"
+                      label="La usará alguien más"
+                      class="text-weight-bold q-px-md"
+                      @click="selectUsuarioFinalMode('otro')"
+                    />
+                  </div>
+                </div>
+
+                <!-- Modo: La usaré Yo -->
+                <div v-if="usuarioFinalMode === 'yo'">
+                  <div
+                    v-if="selectedUsuarioFinal"
+                    class="row items-center justify-between q-pa-xs q-px-sm bg-blue-1 rounded-borders border-blue"
+                  >
+                    <div class="row items-center q-gutter-x-sm">
+                      <q-avatar size="30px" color="grey-3" text-color="grey-7">
+                        <img
+                          v-if="getEmpleadoPicture(selectedUsuarioFinal)"
+                          :src="getEmpleadoPicture(selectedUsuarioFinal)"
+                          :alt="selectedUsuarioFinal.nombreCompleto"
+                          style="object-fit: cover"
+                        />
+                        <q-icon v-else name="person" size="18px" />
+                      </q-avatar>
+                      <div>
+                        <div
+                          class="text-caption text-weight-bold text-grey-9"
+                        >
+                          {{ selectedUsuarioFinal.nombreCompleto }}
+                        </div>
+                        <div
+                          v-if="
+                            getEntityDepartamentoNombre(selectedUsuarioFinal) ||
+                            getEntitySucursalNombre(selectedUsuarioFinal)
+                          "
+                          class="text-caption text-grey-7"
+                        >
+                          {{
+                            [
+                              getEntityDepartamentoNombre(selectedUsuarioFinal),
+                              getEntitySucursalNombre(selectedUsuarioFinal),
+                            ]
+                              .filter(Boolean)
+                              .join(" • ")
+                          }}
+                        </div>
+                      </div>
+                    </div>
+                    <q-badge
+                      color="primary"
+                      outline
+                      class="text-weight-bold"
+                    >
+                      Solicitante
+                    </q-badge>
+                  </div>
+                  <div
+                    v-else
+                    class="q-pa-xs text-caption text-negative flex items-center"
+                  >
+                    <q-icon name="warning" size="16px" class="q-mr-xs" />
+                    Seleccione primero un empleado solicitante para asignarlo
+                    como usuario final.
+                  </div>
+                </div>
+
+                <!-- Modo: La usará alguien más -->
+                <div v-else-if="usuarioFinalMode === 'otro'">
+                  <q-select
+                    v-model="formGasolina.usuario_final_id"
+                    :options="filteredUsuariosFinales"
+                    label="Buscar empleado usuario final *"
+                    option-value="id"
+                    option-label="nombreCompleto"
+                    emit-value
+                    map-options
+                    use-input
+                    input-debounce="0"
+                    @filter="filterUsuariosFinalesFn"
+                    @update:model-value="usuarioFinalError = ''"
+                    outlined
+                    dense
+                    options-dense
+                    clearable
+                    bg-color="white"
+                    :rules="[(val) => !!val || 'Seleccione el usuario final']"
+                  >
+                    <template v-slot:prepend>
+                      <q-avatar
+                        v-if="selectedUsuarioFinal"
+                        size="26px"
+                        color="grey-3"
+                        text-color="grey-7"
+                      >
+                        <img
+                          v-if="getEmpleadoPicture(selectedUsuarioFinal)"
+                          :src="getEmpleadoPicture(selectedUsuarioFinal)"
+                          :alt="selectedUsuarioFinal.nombreCompleto"
+                          style="object-fit: cover"
+                        />
+                        <q-icon v-else name="person" size="18px" />
+                      </q-avatar>
+                      <q-icon v-else name="person_search" color="primary" />
+                    </template>
+                    <template v-slot:option="scope">
+                      <q-item v-bind="scope.itemProps">
+                        <q-item-section avatar>
+                          <q-avatar
+                            size="34px"
+                            color="grey-3"
+                            text-color="grey-7"
+                          >
+                            <img
+                              v-if="getEmpleadoPicture(scope.opt)"
+                              :src="getEmpleadoPicture(scope.opt)"
+                              :alt="scope.opt.nombreCompleto"
+                              style="object-fit: cover"
+                            />
+                            <q-icon v-else name="person" size="20px" />
+                          </q-avatar>
+                        </q-item-section>
+                        <q-item-section>
+                          <q-item-label class="text-weight-medium">
+                            {{ scope.opt.nombreCompleto }}
+                          </q-item-label>
+                          <q-item-label
+                            v-if="
+                              getEntityDepartamentoNombre(scope.opt) ||
+                              getEntitySucursalNombre(scope.opt)
+                            "
+                            caption
+                          >
+                            {{
+                              [
+                                getEntityDepartamentoNombre(scope.opt),
+                                getEntitySucursalNombre(scope.opt),
+                              ]
+                                .filter(Boolean)
+                                .join(" • ")
+                            }}
+                          </q-item-label>
+                        </q-item-section>
+                      </q-item>
+                    </template>
+                    <template v-slot:no-option>
+                      <q-item>
+                        <q-item-section class="text-grey">
+                          No se encontraron empleados
+                        </q-item-section>
+                      </q-item>
+                    </template>
+                  </q-select>
+                </div>
+
+                <!-- Sin selección inicial -->
+                <div
+                  v-else
+                  class="q-pa-sm rounded-borders bg-grey-1 text-caption text-grey-7 text-center"
+                  style="border: 1px dashed #bdbdbd"
+                >
+                  Seleccione <strong>La usaré Yo</strong> o
+                  <strong>La usará alguien más</strong> para indicar el usuario
+                  final de la gasolina.
+                </div>
+
+                <div
+                  v-if="usuarioFinalError"
+                  class="text-negative text-caption q-mt-xs flex items-center"
+                >
+                  <q-icon name="error" size="16px" class="q-mr-xs" />
+                  {{ usuarioFinalError }}
+                </div>
+              </q-card-section>
+            </q-card>
           </div>
 
           <!-- 7. Distribución de Cargos (Sucursal y Departamento) -->
@@ -588,14 +1100,16 @@
           </div>
 
           <!-- 9. Foto del Kilometraje Real (PNG o JPG) -->
-          <div class="col-12 col-md-5">
+          <div v-if="!isBidon" class="col-12 col-md-5">
             <q-file
               v-model="fotoFile"
-              label="Foto del Kilometraje Real (PNG / JPG) *"
+              label="Foto del Kilometraje Real (PNG / JPG) (Opcional)"
+              hint="Puede quedar pendiente; al subirla se comprime a PDF"
               accept=".png,.jpg,.jpeg,image/png,image/jpeg"
               outlined
               dense
               clearable
+              :loading="compressingFoto"
               bg-color="white"
               reactive-rules
               :rules="[validateFotoKm]"
@@ -607,13 +1121,22 @@
               </template>
             </q-file>
 
-            <!-- Previsualización de la foto -->
+            <!-- Previsualización de la foto / PDF -->
             <div
               v-if="fotoPreviewUrl"
               class="q-mt-xs q-pa-xs bg-white rounded-borders border-amber row items-center justify-between"
             >
               <div class="row items-center q-gutter-x-sm">
+                <div
+                  v-if="isPdfSource(fotoPreviewUrl)"
+                  class="flex flex-center bg-red-1 text-negative rounded-borders cursor-pointer shadow-1"
+                  style="width: 56px; height: 42px"
+                  @click="showPreviewDialog = true"
+                >
+                  <q-icon name="picture_as_pdf" size="26px" />
+                </div>
                 <q-img
+                  v-else
                   :src="fotoPreviewUrl"
                   style="width: 56px; height: 42px"
                   fit="cover"
@@ -623,6 +1146,12 @@
                 <div>
                   <div class="text-caption text-weight-bold text-primary">
                     Evidencia de KM lista
+                    <span
+                      v-if="fotoCompressedSizeKb"
+                      class="text-positive text-weight-medium"
+                    >
+                      (PDF {{ fotoCompressedSizeKb }} KB)
+                    </span>
                   </div>
                   <q-btn
                     flat
@@ -630,8 +1159,14 @@
                     no-caps
                     size="xs"
                     color="primary"
-                    icon="zoom_in"
-                    label="Ver imagen completa"
+                    :icon="
+                      isPdfSource(fotoPreviewUrl) ? 'picture_as_pdf' : 'zoom_in'
+                    "
+                    :label="
+                      isPdfSource(fotoPreviewUrl)
+                        ? 'Ver PDF completo'
+                        : 'Ver imagen completa'
+                    "
                     @click="showPreviewDialog = true"
                   />
                 </div>
@@ -651,7 +1186,7 @@
           </div>
 
           <!-- 10. Empleados a Notificar (Con Correo Institucional) -->
-          <div class="col-12 col-md-7">
+          <div :class="isBidon ? 'col-12' : 'col-12 col-md-7'">
             <q-select
               v-model="formGasolina.notificados_ids"
               :options="filteredEmpleadosNotificables"
@@ -805,14 +1340,11 @@
           <!-- 11. Notas / Observaciones -->
           <div class="col-12">
             <q-input
+              ref="notasInput"
               v-model="formGasolina.notas"
               type="textarea"
               rows="3"
-              :label="
-                hasNotificados
-                  ? 'Notas u Observaciones * (Obligatorio al notificar a otros empleados)'
-                  : 'Notas u Observaciones (Opcional)'
-              "
+              :label="notasLabel"
               placeholder="Ej. Dispersión semanal de gasolina para ruta..."
               outlined
               dense
@@ -842,8 +1374,14 @@
           <q-btn icon="close" flat round dense v-close-popup />
         </q-card-section>
         <q-card-section class="q-pa-sm bg-grey-10 flex flex-center">
+          <iframe
+            v-if="fotoPreviewUrl && isPdfSource(fotoPreviewUrl)"
+            :src="fotoPreviewUrl"
+            title="Evidencia Kilometraje PDF"
+            style="width: 100%; height: 75vh; border: 0; background: #fff"
+          />
           <img
-            v-if="fotoPreviewUrl"
+            v-else-if="fotoPreviewUrl"
             :src="fotoPreviewUrl"
             alt="Foto Kilometraje"
             style="max-width: 100%; max-height: 75vh; object-fit: contain"
@@ -852,6 +1390,162 @@
       </q-card>
     </q-dialog>
   </q-form>
+
+  <!-- Modal de Confirmación: Guardar solicitud sin foto o sin kilometraje -->
+  <q-dialog v-model="showPendingEvidenceConfirmModal" persistent>
+    <q-card style="width: 520px; max-width: 95vw" class="q-pa-none">
+      <q-card-section class="bg-amber-9 text-white q-py-sm">
+        <div class="row items-center no-wrap">
+          <q-avatar
+            icon="warning_amber"
+            color="white"
+            text-color="amber-9"
+            size="md"
+            class="q-mr-sm"
+          />
+          <div class="col">
+            <div class="text-subtitle1 text-weight-bold leading-tight">
+              Evidencia del odómetro pendiente
+            </div>
+            <div class="text-caption text-amber-1">
+              Falta: {{ missingEvidenceLabel }}
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="q-pa-md q-gutter-y-sm">
+        <div class="text-body2 text-weight-bold text-grey-9">
+          ¿Estás seguro de continuar y guardar la solicitud sin
+          {{ missingEvidenceLabel }}?
+        </div>
+
+        <div
+          class="q-pa-sm rounded-borders bg-amber-1 text-grey-9 border-amber text-body2"
+        >
+          <div class="row items-start no-wrap q-gutter-x-xs">
+            <q-icon
+              name="info"
+              color="amber-10"
+              size="20px"
+              class="q-mt-xs"
+            />
+            <div>
+              <strong>Importante:</strong> Será posible realizar esta solicitud,
+              pero
+              <strong>
+                no se podrá hacer otra solicitud de dispersión para este
+                vehículo
+              </strong>
+              hasta que se complete la evidencia de la solicitud anterior
+              (<strong>foto del odómetro y kilometraje</strong>).
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-actions align="right" class="q-pa-sm bg-grey-2 q-gutter-x-sm">
+        <q-btn
+          flat
+          no-caps
+          label="Cancelar"
+          color="grey-8"
+          @click="resolvePendingEvidenceConfirm(false)"
+        />
+        <q-btn
+          unelevated
+          no-caps
+          color="amber-9"
+          icon="check"
+          label="Sí, continuar así"
+          class="text-weight-bold q-px-md"
+          @click="resolvePendingEvidenceConfirm(true)"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
+  <!-- Modal Bloqueante: Vehículo con evidencia pendiente de solicitud anterior -->
+  <q-dialog v-model="showPendingEvidenceBlockedModal" persistent>
+    <q-card style="width: 520px; max-width: 95vw" class="q-pa-none">
+      <q-card-section class="bg-negative text-white q-py-sm">
+        <div class="row items-center no-wrap">
+          <q-avatar
+            icon="block"
+            color="white"
+            text-color="negative"
+            size="md"
+            class="q-mr-sm"
+          />
+          <div class="col">
+            <div class="text-subtitle1 text-weight-bold leading-tight">
+              No se puede realizar la solicitud
+            </div>
+            <div class="text-caption text-red-1">
+              Evidencia del odómetro pendiente en solicitud anterior
+            </div>
+          </div>
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-section class="q-pa-md q-gutter-y-sm">
+        <div
+          v-if="selectedVehicle && pendingEvidenceForSelectedVehicle"
+          class="q-pa-sm rounded-borders bg-red-1 border-negative row items-center justify-between"
+        >
+          <div class="row items-center q-gutter-x-sm">
+            <q-badge color="primary" class="text-weight-bold q-px-sm q-py-xs">
+              {{ selectedVehicle.placas || "S/P" }}
+            </q-badge>
+            <span class="text-body2 text-weight-bold text-grey-9">
+              {{ getVehicleNombre(selectedVehicle) }}
+            </span>
+          </div>
+          <q-badge color="negative" outline class="text-weight-bold">
+            Folio #{{ pendingEvidenceForSelectedVehicle.id }}
+          </q-badge>
+        </div>
+
+        <div class="text-body2 text-grey-9">
+          No se puede hacer otra solicitud de dispersión de gasolina para este
+          vehículo porque la solicitud anterior
+          <strong v-if="pendingEvidenceForSelectedVehicle">
+            #{{ pendingEvidenceForSelectedVehicle.id }}
+          </strong>
+          aún tiene pendiente completar su evidencia (<strong>{{
+            pendingEvidenceMissingText
+          }}</strong
+          >).
+        </div>
+
+        <div class="text-caption text-grey-7">
+          Primero edita la solicitud anterior para subir la foto del odómetro y
+          capturar el kilometraje real. Una vez completada, podrás registrar una
+          nueva solicitud para esta unidad.
+        </div>
+      </q-card-section>
+
+      <q-separator />
+
+      <q-card-actions align="right" class="q-pa-sm bg-grey-2">
+        <q-btn
+          unelevated
+          autofocus
+          no-caps
+          color="negative"
+          label="Entendido"
+          class="text-weight-bold q-px-md"
+          @click="handleClosePendingEvidenceBlockedModal"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
 
   <!-- Modal Bloqueante: Vehículo sin Checklist del Trimestre Actual (Usuarios estándar) -->
   <q-dialog v-model="showChecklistBlockedModal" persistent>
@@ -1318,6 +2012,10 @@ import {
   checkRole,
   checkPuestoIncludes,
 } from "src/boot/functions";
+import {
+  convertImageFileToCompressedPdf,
+  isPdfSource,
+} from "src/utils/imageToCompressedPdf";
 
 const props = defineProps({
   orden: {
@@ -1348,9 +2046,15 @@ const authStore = useAuthStore();
 const $q = useQuasar();
 const myForm = ref(null);
 const recorridoUrlInput = ref(null);
+const notasInput = ref(null);
 const fotoFile = ref(null);
 const fotoPreviewUrl = ref(null);
+const compressingFoto = ref(false);
+const fotoCompressedSizeKb = ref(null);
 const showPreviewDialog = ref(false);
+const showPendingEvidenceConfirmModal = ref(false);
+const showPendingEvidenceBlockedModal = ref(false);
+let pendingEvidenceResolver = null;
 
 const DEFAULT_DOCUMENTS = [
   "Placa delantera",
@@ -1409,6 +2113,10 @@ const canBypassChecklistBlock = computed(() => {
     checkPuestoIncludes("Director administrativo")
   );
 });
+
+const canSelectUsuarioFinalDirectly = computed(
+  () => canBypassChecklistBlock.value
+);
 
 const currentUserDisplayName = computed(() => {
   const u = authStore.authUser;
@@ -1475,7 +2183,12 @@ const formatToDateInput = (val) => {
 
 const formGasolina = ref({
   id: null,
+  tipo_destino: "vehiculo",
+  ot: "",
+  n_eco: "",
   vehicle_id: null,
+  bidon_id: null,
+  tipo_combustible_id: null,
   km_evento: null,
   lts_solicitados: null,
   lts_dispersados: null,
@@ -1485,6 +2198,7 @@ const formGasolina = ref({
   remove_foto_km: false,
   notas: "",
   solicitado_por: null,
+  usuario_final_id: null,
   cargos: [],
   estatus_id: null,
   notificados_ids: [],
@@ -1495,6 +2209,89 @@ const cargoDraft = ref({
   depto_id: null,
 });
 const cargosError = ref("");
+const usuarioFinalMode = ref(null); // 'yo' | 'otro' | null
+const usuarioFinalError = ref("");
+
+const selectUsuarioFinalMode = (mode) => {
+  usuarioFinalMode.value = mode;
+  usuarioFinalError.value = "";
+  if (mode === "yo") {
+    const solId =
+      formGasolina.value.solicitado_por ||
+      props.defaultSolicitanteId ||
+      authStore.authUser?.empleado?.id ||
+      null;
+    formGasolina.value.usuario_final_id = solId ? Number(solId) : null;
+  } else if (mode === "otro") {
+    const solId = formGasolina.value.solicitado_por
+      ? Number(formGasolina.value.solicitado_por)
+      : null;
+    if (
+      solId &&
+      Number(formGasolina.value.usuario_final_id || 0) === solId
+    ) {
+      formGasolina.value.usuario_final_id = null;
+    }
+    filteredUsuariosFinales.value = props.catalogs?.empleados || [];
+  }
+};
+
+const isBidon = computed(() => formGasolina.value.tipo_destino === "bidon");
+
+const onTipoDestinoChange = (val) => {
+  if (val === "bidon") {
+    formGasolina.value.vehicle_id = null;
+    formGasolina.value.km_evento = null;
+    formGasolina.value.recorrido_url = "";
+    formGasolina.value.usuario_final_id = null;
+    formGasolina.value.foto_km = null;
+    formGasolina.value.remove_foto_km = true;
+    fotoFile.value = null;
+    fotoPreviewUrl.value = null;
+    fotoCompressedSizeKb.value = null;
+    usuarioFinalMode.value = null;
+    usuarioFinalError.value = "";
+    selectedVehicleChecklistMissing.value = false;
+    blockedByChecklist.value = false;
+    if (bidonesList.value.length === 0) {
+      loadBidonesFallback();
+    }
+  } else {
+    formGasolina.value.bidon_id = null;
+    formGasolina.value.remove_foto_km = false;
+    if (props.fixedVehicleId && !formGasolina.value.vehicle_id) {
+      formGasolina.value.vehicle_id = Number(props.fixedVehicleId);
+    }
+  }
+  nextTick(() => {
+    myForm.value?.resetValidation();
+  });
+};
+
+const validateUsuarioFinal = () => {
+  if (isBidon.value) {
+    usuarioFinalError.value = "";
+    return true;
+  }
+  if (canSelectUsuarioFinalDirectly.value) {
+    usuarioFinalError.value = "";
+    return Boolean(formGasolina.value.usuario_final_id);
+  }
+  if (!usuarioFinalMode.value) {
+    usuarioFinalError.value =
+      'Debe seleccionar "La usaré Yo" o "La usará alguien más".';
+    return false;
+  }
+  if (!formGasolina.value.usuario_final_id) {
+    usuarioFinalError.value =
+      usuarioFinalMode.value === "yo"
+        ? "Debe seleccionar un empleado solicitante para asignarlo como usuario final."
+        : "Debe seleccionar el empleado usuario final.";
+    return false;
+  }
+  usuarioFinalError.value = "";
+  return true;
+};
 
 const onFotoRejected = () => {
   $q.notify({
@@ -1504,9 +2301,10 @@ const onFotoRejected = () => {
   });
 };
 
-const onFotoSelected = (file) => {
+const onFotoSelected = async (file) => {
   if (!file) {
     formGasolina.value.foto_km = null;
+    fotoCompressedSizeKb.value = null;
     if (!props.orden?.foto_km_url || formGasolina.value.remove_foto_km) {
       fotoPreviewUrl.value = null;
     } else {
@@ -1523,14 +2321,29 @@ const onFotoSelected = (file) => {
     return;
   }
 
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const base64Str = e.target?.result;
-    formGasolina.value.foto_km = base64Str;
+  compressingFoto.value = true;
+  try {
+    const result = await convertImageFileToCompressedPdf(file);
+    formGasolina.value.foto_km = result.pdfDataUrl;
     formGasolina.value.remove_foto_km = false;
-    fotoPreviewUrl.value = base64Str;
-  };
-  reader.readAsDataURL(file);
+    fotoPreviewUrl.value = result.previewDataUrl;
+    fotoCompressedSizeKb.value = Math.max(
+      1,
+      Math.round(result.sizeBytes / 1024)
+    );
+  } catch (err) {
+    console.error("Error comprimiendo foto del odómetro a PDF:", err);
+    $q.notify({
+      type: "negative",
+      message: "No se pudo procesar la foto del odómetro. Intente con otra imagen.",
+      position: "top",
+    });
+    fotoFile.value = null;
+    formGasolina.value.foto_km = null;
+    fotoCompressedSizeKb.value = null;
+  } finally {
+    compressingFoto.value = false;
+  }
 };
 
 const clearFotoKm = () => {
@@ -1538,10 +2351,18 @@ const clearFotoKm = () => {
   formGasolina.value.foto_km = null;
   formGasolina.value.remove_foto_km = true;
   fotoPreviewUrl.value = null;
+  fotoCompressedSizeKb.value = null;
 };
 
 const filteredVehicles = ref([]);
+const bidonesList = ref([]);
+const filteredBidones = ref([]);
+const loadingBidones = ref(false);
+const tiposCombustible = ref([]);
+const filteredTiposCombustible = ref([]);
+const loadingTiposCombustible = ref(false);
 const filteredEmpleados = ref([]);
+const filteredUsuariosFinales = ref([]);
 const filteredEmpleadosNotificables = ref([]);
 const filteredSucursalesCargo = ref([]);
 const filteredDeptosCargo = ref([]);
@@ -1600,6 +2421,99 @@ const selectedVehicle = computed(() => {
   return findVehicleById(formGasolina.value.vehicle_id);
 });
 
+const selectedVehicleTipoCombustibleId = computed(() => {
+  if (isBidon.value) return null;
+  const veh =
+    selectedVehicle.value ||
+    (props.orden?.vehicle &&
+    Number(props.orden.vehicle.id) === Number(formGasolina.value.vehicle_id)
+      ? props.orden.vehicle
+      : null);
+  const id = veh?.tipo_combustible_id ?? veh?.tipo_combustible?.id ?? null;
+  return id ? Number(id) : null;
+});
+
+const isTipoCombustibleLocked = computed(() =>
+  Boolean(selectedVehicleTipoCombustibleId.value)
+);
+
+const pendingEvidenceForSelectedVehicle = computed(() => {
+  if (props.orden || isBidon.value) return null;
+  const vehId = formGasolina.value.vehicle_id;
+  if (!vehId) return null;
+  const targetId = Number(vehId);
+  const sources = [
+    selectedVehicle.value,
+    (props.catalogs?.vehicles || []).find((v) => v && Number(v.id) === targetId),
+    (props.allowedVehicles || []).find((v) => v && Number(v.id) === targetId),
+  ].filter(Boolean);
+  for (const v of sources) {
+    if (v?.pending_evidence_dispersion) {
+      return v.pending_evidence_dispersion;
+    }
+  }
+  return null;
+});
+
+const pendingEvidenceMissingText = computed(() => {
+  const p = pendingEvidenceForSelectedVehicle.value;
+  if (!p) return "";
+  const parts = [];
+  if (p.missing_km) parts.push("kilometraje");
+  if (p.missing_foto) parts.push("foto del odómetro");
+  return parts.length > 0 ? parts.join(" y ") : "foto y kilometraje";
+});
+
+const missingEvidenceItems = computed(() => {
+  if (isBidon.value) return [];
+  const missing = [];
+  const kmVal = formGasolina.value.km_evento;
+  if (kmVal === null || kmVal === undefined || kmVal === "") {
+    missing.push("kilometraje actual");
+  }
+  const hasFoto = Boolean(
+    fotoFile.value ||
+      formGasolina.value.foto_km ||
+      (props.orden?.foto_km_url && !formGasolina.value.remove_foto_km)
+  );
+  if (!hasFoto) {
+    missing.push("foto del odómetro");
+  }
+  return missing;
+});
+
+const missingEvidenceLabel = computed(() =>
+  missingEvidenceItems.value.join(" ni ")
+);
+
+const confirmPendingEvidence = () => {
+  return new Promise((resolve) => {
+    pendingEvidenceResolver = resolve;
+    showPendingEvidenceConfirmModal.value = true;
+  });
+};
+
+const resolvePendingEvidenceConfirm = (accepted) => {
+  showPendingEvidenceConfirmModal.value = false;
+  if (pendingEvidenceResolver) {
+    const fn = pendingEvidenceResolver;
+    pendingEvidenceResolver = null;
+    fn(Boolean(accepted));
+  }
+};
+
+const handleClosePendingEvidenceBlockedModal = () => {
+  showPendingEvidenceBlockedModal.value = false;
+  if (props.fixedVehicleId) {
+    emit("close-request");
+  } else {
+    formGasolina.value.vehicle_id = null;
+    nextTick(() => {
+      myForm.value?.resetValidation();
+    });
+  }
+};
+
 const ultimoKmUnidad = computed(() => {
   if (!selectedVehicle.value) return 0;
   return getVehicleUltimoKm(selectedVehicle.value);
@@ -1607,7 +2521,7 @@ const ultimoKmUnidad = computed(() => {
 
 const validateKm = (val) => {
   if (val === null || val === undefined || val === "") {
-    return "El kilometraje es obligatorio";
+    return true;
   }
   const num = Number(val);
   if (isNaN(num) || num < 0) {
@@ -1731,6 +2645,15 @@ const getEmpleadoPicture = (emp) => {
     return props.orden.solicitante.picture;
   }
 
+  const usuarioFinalOrd = props.orden?.usuario_final || props.orden?.usuarioFinal;
+  if (
+    usuarioFinalOrd &&
+    Number(usuarioFinalOrd.id) === empId &&
+    usuarioFinalOrd.picture
+  ) {
+    return usuarioFinalOrd.picture;
+  }
+
   if (
     authStore.authUser?.empleado &&
     Number(authStore.authUser.empleado.id) === empId &&
@@ -1753,6 +2676,23 @@ const selectedSolicitante = computed(() => {
     (props.orden?.solicitante && Number(props.orden.solicitante.id) === targetId
       ? props.orden.solicitante
       : null) ||
+    (authStore.authUser?.empleado &&
+    Number(authStore.authUser.empleado.id) === targetId
+      ? authStore.authUser.empleado
+      : null)
+  );
+});
+
+const selectedUsuarioFinal = computed(() => {
+  const ufId = formGasolina.value.usuario_final_id;
+  if (!ufId) return null;
+  const targetId = Number(ufId);
+  const ordenUf = props.orden?.usuario_final || props.orden?.usuarioFinal;
+  return (
+    (props.catalogs?.empleados || []).find(
+      (e) => e && Number(e.id) === targetId
+    ) ||
+    (ordenUf && Number(ordenUf.id) === targetId ? ordenUf : null) ||
     (authStore.authUser?.empleado &&
     Number(authStore.authUser.empleado.id) === targetId
       ? authStore.authUser.empleado
@@ -1833,14 +2773,7 @@ const validateRecorridoUrl = (val) => {
 };
 
 const validateFotoKm = () => {
-  if (
-    fotoFile.value ||
-    formGasolina.value.foto_km ||
-    (props.orden?.foto_km_url && !formGasolina.value.remove_foto_km)
-  ) {
-    return true;
-  }
-  return "La foto del kilometraje real es obligatoria";
+  return true;
 };
 
 const resolveEmpleadoInfo = (empId, fallbackObj = null) => {
@@ -1983,9 +2916,40 @@ const hasNotificados = computed(() => {
   );
 });
 
+const isEvidenceMissing = computed(() => missingEvidenceItems.value.length > 0);
+
+const notasLabel = computed(() => {
+  if (isEvidenceMissing.value && hasNotificados.value) {
+    return "Notas u Observaciones * (Obligatorio: falta foto/KM y hay empleados a notificar)";
+  }
+  if (isEvidenceMissing.value) {
+    return "Notas u Observaciones * (Obligatorio si no se adjunta foto del odómetro o KM)";
+  }
+  if (hasNotificados.value) {
+    return "Notas u Observaciones * (Obligatorio al notificar a otros empleados)";
+  }
+  return "Notas u Observaciones (Opcional)";
+});
+
+watch(
+  () => isEvidenceMissing.value || hasNotificados.value,
+  (required) => {
+    if (!required) {
+      nextTick(() => {
+        notasInput.value?.resetValidation();
+      });
+    }
+  }
+);
+
 const validateNotas = (val) => {
-  if (hasNotificados.value && (!val || !String(val).trim())) {
-    return "Debe ingresar una nota o comentario cuando selecciona empleados a notificar";
+  if (!val || !String(val).trim()) {
+    if (isEvidenceMissing.value) {
+      return "Debe ingresar una nota o comentario cuando no se adjunta foto del odómetro o kilometraje";
+    }
+    if (hasNotificados.value) {
+      return "Debe ingresar una nota o comentario cuando selecciona empleados a notificar";
+    }
   }
   return true;
 };
@@ -2018,6 +2982,100 @@ const filterVehiclesFn = (val, update) => {
   });
 };
 
+const syncBidonesFromCatalogs = (cats) => {
+  const list = cats?.bidones;
+  if (Array.isArray(list) && list.length > 0) {
+    bidonesList.value = list;
+    filteredBidones.value = list;
+  }
+};
+
+const loadBidonesFallback = async () => {
+  if (bidonesList.value.length > 0 || loadingBidones.value) {
+    return;
+  }
+  loadingBidones.value = true;
+  try {
+    const res = await sendRequest("POST", { per_page: 100, page: 1 }, "/api/bidones", "");
+    const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+    if (list.length > 0) {
+      bidonesList.value = list;
+      filteredBidones.value = list;
+    }
+  } catch (err) {
+    console.error("Error cargando bidones:", err);
+  } finally {
+    loadingBidones.value = false;
+  }
+};
+
+const filterBidonesFn = (val, update) => {
+  const baseList = bidonesList.value || [];
+  if (val === "") {
+    update(() => {
+      filteredBidones.value = baseList;
+    });
+    return;
+  }
+  update(() => {
+    const q = val.toLowerCase();
+    filteredBidones.value = baseList.filter(
+      (b) =>
+        (b.bidon && b.bidon.toLowerCase().includes(q)) ||
+        (b.etiqueta && b.etiqueta.toLowerCase().includes(q)) ||
+        (b.edenred_id && b.edenred_id.toLowerCase().includes(q)) ||
+        (b.sucursal?.nombre && b.sucursal.nombre.toLowerCase().includes(q)) ||
+        (b.departamento?.nombre &&
+          b.departamento.nombre.toLowerCase().includes(q)) ||
+        (b.responsable?.nombreCompleto &&
+          b.responsable.nombreCompleto.toLowerCase().includes(q))
+    );
+  });
+};
+
+const syncTiposCombustibleFromCatalogs = (cats) => {
+  const list = cats?.tipos_combustible;
+  if (Array.isArray(list) && list.length > 0) {
+    tiposCombustible.value = list;
+    filteredTiposCombustible.value = list;
+  }
+};
+
+const loadTiposCombustibleFallback = async () => {
+  if (tiposCombustible.value.length > 0 || loadingTiposCombustible.value) {
+    return;
+  }
+  loadingTiposCombustible.value = true;
+  try {
+    const res = await sendRequest("GET", null, "/api/vehicle/forms", "");
+    const list = res?.tipos_combustible || [];
+    if (Array.isArray(list) && list.length > 0) {
+      tiposCombustible.value = list;
+      filteredTiposCombustible.value = list;
+    }
+  } catch (err) {
+    console.error("Error cargando tipos de combustible:", err);
+  } finally {
+    loadingTiposCombustible.value = false;
+  }
+};
+
+const filterTiposCombustibleFn = (val, update) => {
+  const baseList = tiposCombustible.value || [];
+  if (val === "") {
+    update(() => {
+      filteredTiposCombustible.value = baseList;
+    });
+    return;
+  }
+  update(() => {
+    const q = val.toLowerCase();
+    filteredTiposCombustible.value = baseList.filter(
+      (t) => t.nombre && t.nombre.toLowerCase().includes(q)
+    );
+  });
+};
+
 const filterEmpleadosFn = (val, update) => {
   const baseList = props.catalogs?.empleados || [];
   if (val === "") {
@@ -2029,6 +3087,27 @@ const filterEmpleadosFn = (val, update) => {
   update(() => {
     const q = val.toLowerCase();
     filteredEmpleados.value = baseList.filter((e) => {
+      const nombre = (
+        e.nombreCompleto || `${e.nombre || ""} ${e.apellido_paterno || ""}`
+      ).toLowerCase();
+      const depto = getEntityDepartamentoNombre(e).toLowerCase();
+      const suc = getEntitySucursalNombre(e).toLowerCase();
+      return nombre.includes(q) || depto.includes(q) || suc.includes(q);
+    });
+  });
+};
+
+const filterUsuariosFinalesFn = (val, update) => {
+  const baseList = props.catalogs?.empleados || [];
+  if (val === "") {
+    update(() => {
+      filteredUsuariosFinales.value = baseList;
+    });
+    return;
+  }
+  update(() => {
+    const q = val.toLowerCase();
+    filteredUsuariosFinales.value = baseList.filter((e) => {
       const nombre = (
         e.nombreCompleto || `${e.nombre || ""} ${e.apellido_paterno || ""}`
       ).toLowerCase();
@@ -2329,9 +3408,22 @@ const filterDeptosCargoFn = (val, update) => {
 const initForm = () => {
   if (props.orden && typeof props.orden === "object") {
     const ord = props.orden;
+    const ordTipoDestino =
+      ord.tipo_destino === "bidon" || (!ord.vehicle_id && ord.bidon_id)
+        ? "bidon"
+        : "vehiculo";
     formGasolina.value = {
       id: ord.id,
-      vehicle_id: ord.vehicle_id,
+      tipo_destino: ordTipoDestino,
+      ot: ord.ot || "",
+      n_eco: ord.n_eco || "",
+      vehicle_id: ordTipoDestino === "bidon" ? null : ord.vehicle_id,
+      bidon_id:
+        ordTipoDestino === "bidon"
+          ? ord.bidon_id ?? ord.bidon?.id ?? null
+          : null,
+      tipo_combustible_id:
+        ord.tipo_combustible_id ?? ord.tipo_combustible?.id ?? null,
       km_evento:
         ord.km_evento !== undefined && ord.km_evento !== null
           ? Number(ord.km_evento)
@@ -2352,6 +3444,11 @@ const initForm = () => {
       remove_foto_km: false,
       notas: ord.notas || "",
       solicitado_por: ord.solicitado_por || ord.solicitante_id || null,
+      usuario_final_id:
+        ord.usuario_final_id ||
+        ord.usuario_final?.id ||
+        ord.usuarioFinal?.id ||
+        null,
       cargos: Array.isArray(ord.cargos)
         ? ord.cargos
             .map((c) => {
@@ -2392,6 +3489,20 @@ const initForm = () => {
     );
     fotoFile.value = null;
     fotoPreviewUrl.value = ord.foto_km_url || null;
+    fotoCompressedSizeKb.value = null;
+
+    const loadedUfId = formGasolina.value.usuario_final_id
+      ? Number(formGasolina.value.usuario_final_id)
+      : null;
+    const loadedSolId = formGasolina.value.solicitado_por
+      ? Number(formGasolina.value.solicitado_por)
+      : null;
+    if (loadedUfId) {
+      usuarioFinalMode.value =
+        loadedSolId && loadedUfId === loadedSolId ? "yo" : "otro";
+    } else {
+      usuarioFinalMode.value = null;
+    }
   } else {
     const defaultVehId = props.fixedVehicleId
       ? Number(props.fixedVehicleId)
@@ -2400,9 +3511,17 @@ const initForm = () => {
     const defaultSolId =
       props.defaultSolicitanteId || authStore.authUser?.empleado?.id || null;
 
+    const noAllowedVehicles =
+      Array.isArray(props.allowedVehicles) && props.allowedVehicles.length === 0;
+
     formGasolina.value = {
       id: null,
-      vehicle_id: defaultVehId,
+      tipo_destino: noAllowedVehicles ? "bidon" : "vehiculo",
+      ot: "",
+      n_eco: "",
+      vehicle_id: noAllowedVehicles ? null : defaultVehId,
+      bidon_id: null,
+      tipo_combustible_id: null,
       km_evento: null,
       lts_solicitados: null,
       lts_dispersados: null,
@@ -2412,13 +3531,18 @@ const initForm = () => {
       remove_foto_km: false,
       notas: "",
       solicitado_por: defaultSolId ? Number(defaultSolId) : null,
+      usuario_final_id: null,
       cargos: [],
       estatus_id: null,
       notificados_ids: [],
     };
     fotoFile.value = null;
     fotoPreviewUrl.value = null;
+    fotoCompressedSizeKb.value = null;
+    usuarioFinalMode.value = null;
   }
+
+  usuarioFinalError.value = "";
 
   cargoDraft.value = {
     sucursal_id: isAllSucursalesMode.value ? TODAS_SUCURSALES_VALUE : null,
@@ -2427,7 +3551,14 @@ const initForm = () => {
   cargosError.value = "";
   filteredVehicles.value =
     props.allowedVehicles || props.catalogs?.vehicles || [];
+  syncBidonesFromCatalogs(props.catalogs);
+  syncTiposCombustibleFromCatalogs(props.catalogs);
+  if (selectedVehicleTipoCombustibleId.value) {
+    formGasolina.value.tipo_combustible_id =
+      selectedVehicleTipoCombustibleId.value;
+  }
   filteredEmpleados.value = props.catalogs?.empleados || [];
+  filteredUsuariosFinales.value = props.catalogs?.empleados || [];
   filteredEmpleadosNotificables.value = empleadosConCorreo.value;
   filteredSucursalesCargo.value = getSucursalesCargoOptions();
   filteredDeptosCargo.value = [];
@@ -2784,31 +3915,78 @@ watch(
   () => props.allowedVehicles,
   (allowed) => {
     filteredVehicles.value = allowed || props.catalogs?.vehicles || [];
-  },
-  { deep: true }
+  }
 );
+
+const syncChecklistMetaFromCatalogs = (cats) => {
+  if (!cats || typeof cats !== "object") return;
+  if (cats.fecha_actual) serverFechaActual.value = cats.fecha_actual;
+  if (cats.trimestre_actual) {
+    serverTrimestreActual.value = Number(cats.trimestre_actual);
+  }
+  if (cats.anio_actual) {
+    serverAnioActual.value = Number(cats.anio_actual);
+  }
+  if (
+    Array.isArray(cats.documentos_checklist) &&
+    cats.documentos_checklist.length > 0
+  ) {
+    documentosCatalog.value = cats.documentos_checklist;
+  }
+};
 
 watch(
   () => props.catalogs,
   (cats) => {
     if (cats) {
+      syncChecklistMetaFromCatalogs(cats);
+      syncBidonesFromCatalogs(cats);
+      syncTiposCombustibleFromCatalogs(cats);
       filteredVehicles.value = props.allowedVehicles || cats.vehicles || [];
       filteredEmpleados.value = cats.empleados || [];
+      filteredUsuariosFinales.value = cats.empleados || [];
       filteredEmpleadosNotificables.value = empleadosConCorreo.value;
       filteredSucursalesCargo.value = getSucursalesCargoOptions();
       filteredDeptosCargo.value = isDraftTodasSucursales.value
         ? []
         : getDeptosForSucursalCargo(cargoDraft.value.sucursal_id);
     }
+  }
+);
+
+watch(
+  () => formGasolina.value.solicitado_por,
+  (newSolId) => {
+    if (!canSelectUsuarioFinalDirectly.value && usuarioFinalMode.value === "yo") {
+      formGasolina.value.usuario_final_id = newSolId ? Number(newSolId) : null;
+      if (newSolId) {
+        usuarioFinalError.value = "";
+      }
+    }
+  }
+);
+
+watch(
+  selectedVehicleTipoCombustibleId,
+  (newCombustibleId) => {
+    if (newCombustibleId) {
+      formGasolina.value.tipo_combustible_id = newCombustibleId;
+    }
   },
-  { deep: true }
+  { immediate: true }
 );
 
 watch(
   () => formGasolina.value.vehicle_id,
   (newVehId, oldVehId) => {
+    const vehicleChanged =
+      oldVehId !== undefined && Number(newVehId || 0) !== Number(oldVehId || 0);
     if (Number(newVehId || 0) !== Number(oldVehId || 0)) {
       lastWarnedVehicleId.value = null;
+    }
+    if (vehicleChanged) {
+      formGasolina.value.tipo_combustible_id =
+        selectedVehicleTipoCombustibleId.value || null;
     }
     if (!newVehId) {
       latestCheckSeq++;
@@ -2822,26 +4000,85 @@ watch(
   { immediate: true }
 );
 
+watch(
+  pendingEvidenceForSelectedVehicle,
+  (pending) => {
+    if (pending) {
+      showPendingEvidenceBlockedModal.value = true;
+    } else {
+      showPendingEvidenceBlockedModal.value = false;
+    }
+  },
+  { immediate: true }
+);
+
 onMounted(() => {
-  loadChecklistContext();
+  syncChecklistMetaFromCatalogs(props.catalogs);
+  syncBidonesFromCatalogs(props.catalogs);
+  syncTiposCombustibleFromCatalogs(props.catalogs);
+  if (tiposCombustible.value.length === 0) {
+    loadTiposCombustibleFallback();
+  }
+  if (bidonesList.value.length === 0) {
+    loadBidonesFallback();
+  }
+  const vehiclesList = props.allowedVehicles || props.catalogs?.vehicles || [];
+  const hasChecklistInfoInCatalog =
+    vehiclesList.length > 0 &&
+    vehiclesList.some(
+      (v) =>
+        v &&
+        typeof v === "object" &&
+        ("checklist_trimestre_actual" in v || "checklistTrimestreActual" in v)
+    );
+  // Solo consultar los endpoints de checklist si el catálogo aún no trae checklist_trimestre_actual
+  if (!hasChecklistInfoInCatalog) {
+    loadChecklistContext();
+  }
 });
 
 const validate = async () => {
-  blockedByChecklist.value = false;
-  const vehId = formGasolina.value.vehicle_id;
-  if (vehId && shouldCheckChecklistForVehicle(vehId)) {
-    const okChecklist = await verifyVehicleChecklist(vehId, {
-      triggerUi: true,
+  if (compressingFoto.value) {
+    $q.notify({
+      type: "warning",
+      message: "Espera un momento mientras se comprime la foto del odómetro...",
+      position: "top",
     });
-    if (!okChecklist && !canBypassChecklistBlock.value) {
+    return false;
+  }
+  blockedByChecklist.value = false;
+  if (!isBidon.value) {
+    if (pendingEvidenceForSelectedVehicle.value) {
       blockedByChecklist.value = true;
+      showPendingEvidenceBlockedModal.value = true;
       return false;
+    }
+    const vehId = formGasolina.value.vehicle_id;
+    if (vehId && shouldCheckChecklistForVehicle(vehId)) {
+      const okChecklist = await verifyVehicleChecklist(vehId, {
+        triggerUi: true,
+      });
+      if (!okChecklist && !canBypassChecklistBlock.value) {
+        blockedByChecklist.value = true;
+        return false;
+      }
     }
   }
   if (!myForm.value) return false;
   const formValid = await myForm.value.validate();
+  const usuarioFinalValid = validateUsuarioFinal();
   const cargosValid = validateCargos();
-  return formValid && cargosValid;
+  if (!(formValid && usuarioFinalValid && cargosValid)) {
+    return false;
+  }
+  if (!isBidon.value && missingEvidenceItems.value.length > 0) {
+    const confirmed = await confirmPendingEvidence();
+    if (!confirmed) {
+      blockedByChecklist.value = true;
+      return false;
+    }
+  }
+  return true;
 };
 
 const getPayload = () => {
@@ -2862,25 +4099,45 @@ const getPayload = () => {
   );
 
   const base = {
-    vehicle_id: formGasolina.value.vehicle_id,
+    tipo_destino: isBidon.value ? "bidon" : "vehiculo",
+    ot: formGasolina.value.ot?.trim() || null,
+    n_eco: formGasolina.value.n_eco?.trim() || null,
+    vehicle_id: isBidon.value ? null : formGasolina.value.vehicle_id,
+    bidon_id:
+      isBidon.value && formGasolina.value.bidon_id
+        ? Number(formGasolina.value.bidon_id)
+        : null,
+    tipo_combustible_id: formGasolina.value.tipo_combustible_id
+      ? Number(formGasolina.value.tipo_combustible_id)
+      : null,
     solicitado_por: formGasolina.value.solicitado_por || null,
+    usuario_final_id: isBidon.value
+      ? null
+      : formGasolina.value.usuario_final_id
+      ? Number(formGasolina.value.usuario_final_id)
+      : null,
     cargos: cargosPayload,
     lts_solicitados:
       formGasolina.value.lts_solicitados !== null &&
       formGasolina.value.lts_solicitados !== ""
         ? Number(formGasolina.value.lts_solicitados)
         : 1,
-    km_evento:
-      formGasolina.value.km_evento !== null &&
-      formGasolina.value.km_evento !== ""
-        ? Number(formGasolina.value.km_evento)
-        : null,
+    km_evento: isBidon.value
+      ? null
+      : formGasolina.value.km_evento !== null &&
+        formGasolina.value.km_evento !== ""
+      ? Number(formGasolina.value.km_evento)
+      : null,
     fecha_requerida: formGasolina.value.fecha_requerida
       ? String(formGasolina.value.fecha_requerida).slice(0, 10)
       : null,
-    recorrido_url: formGasolina.value.recorrido_url?.trim() || null,
-    foto_km: formGasolina.value.foto_km || null,
-    remove_foto_km: Boolean(formGasolina.value.remove_foto_km),
+    recorrido_url: isBidon.value
+      ? null
+      : formGasolina.value.recorrido_url?.trim() || null,
+    foto_km: isBidon.value ? null : formGasolina.value.foto_km || null,
+    remove_foto_km: isBidon.value
+      ? true
+      : Boolean(formGasolina.value.remove_foto_km),
     notas: formGasolina.value.notas?.trim() || null,
     notificados_ids: mergedNotificadosIds,
     manual_notificados_ids: manualNotificadosIds,

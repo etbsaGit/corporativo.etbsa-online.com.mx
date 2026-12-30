@@ -6,19 +6,19 @@
     bordered
     class="q-ma-sm bg-blue-1 border-primary"
   >
-    <q-card-section class="q-py-sm q-px-md">
-      <div v-if="assignedVehicles.length > 0">
-        <div
-          class="text-subtitle2 text-weight-bold text-primary flex items-center q-mb-xs"
-        >
-          <q-icon name="directions_car" size="22px" class="q-mr-xs" />
-          {{
-            assignedVehicles.length === 1
-              ? "Mi Unidad Asignada:"
-              : `Mis Unidades Asignadas (${assignedVehicles.length}):`
-          }}
-        </div>
-
+    <q-expansion-item
+      v-if="assignedVehicles.length > 0"
+      dense
+      icon="directions_car"
+      :label="
+        assignedVehicles.length === 1
+          ? 'Mi Unidad Asignada'
+          : `Mis Unidades Asignadas (${assignedVehicles.length})`
+      "
+      header-class="text-subtitle2 text-weight-bold text-primary q-py-xs q-px-md"
+      expand-icon-class="text-primary"
+    >
+      <q-card-section class="q-pt-xs q-pb-sm q-px-md">
         <div class="row q-col-gutter-sm">
           <div
             v-for="veh in assignedVehicles"
@@ -68,12 +68,11 @@
             </div>
           </div>
         </div>
-      </div>
+      </q-card-section>
+    </q-expansion-item>
 
-      <div
-        v-else-if="!loading"
-        class="row items-center text-negative q-gutter-x-sm"
-      >
+    <q-card-section v-else-if="!loading" class="q-py-sm q-px-md">
+      <div class="row items-center text-negative q-gutter-x-sm">
         <q-icon name="warning" size="24px" />
         <span class="text-subtitle2 text-weight-medium">
           Actualmente no tienes ninguna unidad vehicular asignada en el sistema.
@@ -228,7 +227,6 @@
               <q-tooltip>Limpiar filtros</q-tooltip>
             </q-btn>
             <q-btn
-              v-if="!onlyMyUnit || assignedVehicles.length > 0"
               unelevated
               dense
               color="primary"
@@ -245,15 +243,25 @@
     </q-card-section>
   </q-card>
 
-  <!-- Tabs: Solicitudes Manuales vs Solicitudes Automáticas -->
+  <!-- Tabs: Solicitudes Manuales vs Solicitudes Automáticas vs Cargo a mi Sucursal/Departamento -->
   <q-card flat bordered class="q-mx-sm q-mb-xs bg-white">
     <q-tabs
       v-model="activeTab"
       dense
       align="left"
-      :active-color="activeTab === 'automaticas' ? 'deep-purple' : 'primary'"
+      :active-color="
+        activeTab === 'automaticas'
+          ? 'deep-purple'
+          : activeTab === 'cargo_mi_sucursal'
+          ? 'teal'
+          : 'primary'
+      "
       :indicator-color="
-        activeTab === 'automaticas' ? 'deep-purple' : 'primary'
+        activeTab === 'automaticas'
+          ? 'deep-purple'
+          : activeTab === 'cargo_mi_sucursal'
+          ? 'teal'
+          : 'primary'
       "
       class="text-grey-7"
       @update:model-value="onTabChange"
@@ -281,6 +289,19 @@
           <span>Solicitudes Automáticas</span>
           <q-badge color="deep-purple" class="text-weight-bolder">
             {{ countAutomaticas }}
+          </q-badge>
+        </div>
+      </q-tab>
+      <q-tab
+        name="cargo_mi_sucursal"
+        icon="notifications_active"
+        no-caps
+        class="text-weight-bold q-px-md"
+      >
+        <div class="row items-center no-wrap q-gutter-x-xs">
+          <span>Cargo a mi Sucursal/Departamento</span>
+          <q-badge color="teal" class="text-weight-bolder">
+            {{ countCargoMiSucursal }}
           </q-badge>
         </div>
       </q-tab>
@@ -333,7 +354,10 @@
 
               <!-- Botón 1: Por Revisar (Azul) con contador -->
               <q-btn
-                v-if="activeTab === 'manuales'"
+                v-if="
+                  activeTab === 'manuales' ||
+                  activeTab === 'cargo_mi_sucursal'
+                "
                 dense
                 no-caps
                 :unelevated="isEstatusActive(estatusSolicitadoId)"
@@ -416,7 +440,10 @@
 
               <!-- Botón 4: No Autorizadas (Rojo) -->
               <q-btn
-                v-if="activeTab === 'manuales'"
+                v-if="
+                  activeTab === 'manuales' ||
+                  activeTab === 'cargo_mi_sucursal'
+                "
                 dense
                 no-caps
                 :unelevated="isEstatusActive(estatusNoAutorizadoId)"
@@ -431,6 +458,30 @@
                     isEstatusActive(estatusNoAutorizadoId)
                       ? "Filtro activo: clic para mostrar todas"
                       : "Filtrar por solicitudes No Autorizadas"
+                  }}
+                </q-tooltip>
+              </q-btn>
+
+              <!-- Botón 5: Canceladas (Gris) -->
+              <q-btn
+                v-if="
+                  activeTab === 'manuales' ||
+                  activeTab === 'cargo_mi_sucursal'
+                "
+                dense
+                no-caps
+                :unelevated="isEstatusActive(estatusCanceladaId)"
+                :outline="!isEstatusActive(estatusCanceladaId)"
+                color="grey-8"
+                class="q-px-sm text-weight-bold"
+                @click="filterByStatus(estatusCanceladaId)"
+              >
+                <span>Canceladas</span>
+                <q-tooltip>
+                  {{
+                    isEstatusActive(estatusCanceladaId)
+                      ? "Filtro activo: clic para mostrar todas"
+                      : "Filtrar por solicitudes Canceladas"
                   }}
                 </q-tooltip>
               </q-btn>
@@ -484,7 +535,11 @@
               </q-btn>
 
               <q-btn
-                v-if="canAuthorizeGasolina && countPorRevisar > 0"
+                v-if="
+                  canAuthorizeGasolina &&
+                  countPorRevisar > 0 &&
+                  activeTab !== 'cargo_mi_sucursal'
+                "
                 outline
                 dense
                 no-caps
@@ -499,20 +554,6 @@
                   mostradas en la página actual
                 </q-tooltip>
               </q-btn>
-
-              <q-btn
-                flat
-                dense
-                no-caps
-                color="primary"
-                :icon="allExpanded ? 'unfold_less' : 'unfold_more'"
-                :label="
-                  allExpanded
-                    ? 'Contraer detalles'
-                    : 'Desplegar todos los detalles'
-                "
-                @click="toggleExpandAll"
-              />
             </div>
           </div>
 
@@ -661,7 +702,6 @@
                 </q-tooltip>
               </q-checkbox>
             </q-th>
-            <q-th auto-width class="text-center">Detalles</q-th>
             <q-th auto-width class="text-left">Acciones</q-th>
             <q-th
               v-for="col in props.cols"
@@ -679,9 +719,7 @@
           <q-tr
             :props="props"
             :class="[
-              isExpanded(props.row.id)
-                ? 'bg-amber-1'
-                : isRowSelected(props.row.id)
+              isRowSelected(props.row.id)
                 ? 'bg-green-1'
                 : isRowDispersarSelected(props.row.id)
                 ? 'bg-teal-1'
@@ -737,32 +775,6 @@
               </q-icon>
             </q-td>
 
-            <!-- Botón Desplegar Detalles -->
-            <q-td auto-width class="text-center">
-              <q-btn
-                size="sm"
-                color="primary"
-                round
-                dense
-                :flat="!isExpanded(props.row.id)"
-                :unelevated="isExpanded(props.row.id)"
-                :icon="
-                  isExpanded(props.row.id)
-                    ? 'keyboard_arrow_up'
-                    : 'keyboard_arrow_down'
-                "
-                @click="toggleRowExpand(props.row.id)"
-              >
-                <q-tooltip>
-                  {{
-                    isExpanded(props.row.id)
-                      ? "Ocultar detalles y bitácora"
-                      : "Ver detalles y bitácora"
-                  }}
-                </q-tooltip>
-              </q-btn>
-            </q-td>
-
             <!-- Acciones -->
             <q-td auto-width>
               <q-btn
@@ -772,9 +784,44 @@
                 icon="visibility"
                 @click="openShow(props.row)"
               >
-                <q-tooltip>Ver detalle y autorización</q-tooltip>
+                <q-tooltip>Ver detalle y bitácora</q-tooltip>
               </q-btn>
               <q-btn
+                v-if="
+                  activeTab === 'cargo_mi_sucursal' &&
+                  getMyNotificadoRecord(props.row)
+                "
+                dense
+                flat
+                :color="
+                  getMyNotificadoRecord(props.row)?.vobo === true
+                    ? 'positive'
+                    : getMyNotificadoRecord(props.row)?.vobo === false
+                    ? 'negative'
+                    : 'amber-10'
+                "
+                :icon="
+                  getMyNotificadoRecord(props.row)?.vobo === true
+                    ? 'thumb_up'
+                    : getMyNotificadoRecord(props.row)?.vobo === false
+                    ? 'thumb_down'
+                    : 'how_to_reg'
+                "
+                @click="
+                  openVoboModal(props.row, getMyNotificadoRecord(props.row))
+                "
+              >
+                <q-tooltip>
+                  {{
+                    getMyNotificadoRecord(props.row)?.vobo === null ||
+                    getMyNotificadoRecord(props.row)?.vobo === undefined
+                      ? "Marcar como enterado (Vo.Bo.)"
+                      : "Actualizar mi Vo.Bo. / Enterado"
+                  }}
+                </q-tooltip>
+              </q-btn>
+              <q-btn
+                v-if="activeTab !== 'cargo_mi_sucursal'"
                 dense
                 flat
                 color="blue"
@@ -784,9 +831,40 @@
               >
                 <q-tooltip>Editar solicitud</q-tooltip>
               </q-btn>
+              <q-btn
+                v-if="
+                  activeTab !== 'cargo_mi_sucursal' &&
+                  canRequestModificacion(props.row)
+                "
+                dense
+                flat
+                color="indigo"
+                icon="published_with_changes"
+                @click="openModificacionModal(props.row)"
+              >
+                <q-tooltip>
+                  Solicitar modificación (Ruta / Usuario Final)
+                </q-tooltip>
+              </q-btn>
+              <!-- Cancelar solicitud (solo solicitante y en estatus Solicitado) -->
+              <q-btn
+                v-if="
+                  activeTab !== 'cargo_mi_sucursal' && canCancel(props.row)
+                "
+                dense
+                flat
+                color="negative"
+                icon="cancel"
+                @click="openCancelarModal(props.row)"
+              >
+                <q-tooltip>Cancelar solicitud</q-tooltip>
+              </q-btn>
               <!-- marcar como dispersada -->
               <q-btn
-                v-if="canMarcarDispersada(props.row)"
+                v-if="
+                  activeTab !== 'cargo_mi_sucursal' &&
+                  canMarcarDispersada(props.row)
+                "
                 dense
                 flat
                 color="deep-orange"
@@ -797,45 +875,106 @@
               </q-btn>
             </q-td>
 
-            <!-- Folio -->
+            <!-- Folio y Estatus -->
             <q-td key="folio" :props="props">
-              <div class="row items-center no-wrap q-gutter-x-xs">
-                <span class="text-weight-bold text-dark">
-                  #{{ props.row.id }}
-                </span>
-                <q-badge
-                  v-if="props.row.is_automatica"
-                  color="deep-purple"
-                  class="text-weight-bold q-px-xs"
-                >
-                  <q-icon name="autorenew" size="12px" class="q-mr-xs" />
-                  Automática
-                </q-badge>
+              <div class="column q-gutter-y-xs">
+                <div class="row items-center no-wrap q-gutter-x-xs">
+                  <span class="text-weight-bold text-dark">
+                    #{{ props.row.id }}
+                  </span>
+                  <q-badge
+                    v-if="props.row.is_automatica"
+                    color="deep-purple"
+                    class="text-weight-bold q-px-xs"
+                  >
+                    <q-icon name="autorenew" size="12px" class="q-mr-xs" />
+                    Automática
+                  </q-badge>
+                </div>
+                <div>
+                  <q-badge
+                    v-if="getOrdenEstatus(props.row)"
+                    :style="
+                      getOrdenEstatus(props.row)?.color
+                        ? { backgroundColor: getOrdenEstatus(props.row).color }
+                        : null
+                    "
+                    :color="!getOrdenEstatus(props.row)?.color ? 'primary' : null"
+                    class="q-px-sm q-py-xs text-weight-bold"
+                  >
+                    {{ getOrdenEstatus(props.row)?.nombre }}
+                  </q-badge>
+                  <span v-else class="text-caption text-grey-5">-</span>
+                </div>
+                <div v-if="getPendingModificacionesCount(props.row) > 0">
+                  <q-badge
+                    color="amber-9"
+                    text-color="white"
+                    class="q-px-xs text-weight-bold cursor-pointer"
+                    @click="openShow(props.row)"
+                  >
+                    <q-icon
+                      name="published_with_changes"
+                      size="12px"
+                      class="q-mr-xs"
+                    />
+                    {{ getPendingModificacionesCount(props.row) }}
+                    {{
+                      getPendingModificacionesCount(props.row) === 1
+                        ? "mod. pendiente"
+                        : "mods. pendientes"
+                    }}
+                    <q-tooltip>
+                      Tiene modificaciones pendientes de autorización — clic
+                      para revisar
+                    </q-tooltip>
+                  </q-badge>
+                </div>
               </div>
             </q-td>
 
-            <!-- Fecha -->
-            <q-td key="fecha" :props="props" class="text-weight-bold">
-              {{ formatFecha(props.row.created_at) }}
-            </q-td>
-
-            <!-- Fecha Requerida -->
-            <q-td key="fecha_requerida" :props="props">
-              <div v-if="props.row.fecha_requerida" class="column q-gutter-y-xs">
-                <div
-                  class="text-weight-bold row items-center no-wrap q-gutter-x-xs"
-                  :class="getFechaRequeridaMeta(props.row)?.textColor || 'text-dark'"
-                >
-                  <q-icon
-                    :name="getFechaRequeridaMeta(props.row)?.icon || 'event_available'"
-                    size="15px"
-                  />
-                  <span>{{ formatFecha(props.row.fecha_requerida) }}</span>
+            <!-- Fecha Solicitud y Fecha Requerida -->
+            <q-td key="fechas" :props="props">
+              <div class="column q-gutter-y-xs">
+                <div class="row items-center no-wrap q-gutter-x-xs">
+                  <span class="text-caption text-grey-7">Sol:</span>
+                  <span class="text-caption text-weight-bold text-dark">
+                    {{ formatFecha(props.row.created_at) }}
+                  </span>
                 </div>
-                <div v-if="getFechaRequeridaMeta(props.row)">
+
+                <div class="row items-center no-wrap q-gutter-x-xs">
+                  <span class="text-caption text-grey-7">Req:</span>
+                  <div
+                    v-if="props.row.fecha_requerida"
+                    class="text-caption text-weight-bold row items-center no-wrap q-gutter-x-xs"
+                    :class="
+                      getFechaRequeridaMeta(props.row)?.textColor || 'text-dark'
+                    "
+                  >
+                    <q-icon
+                      :name="
+                        getFechaRequeridaMeta(props.row)?.icon ||
+                        'event_available'
+                      "
+                      size="14px"
+                    />
+                    <span>{{ formatFecha(props.row.fecha_requerida) }}</span>
+                  </div>
+                  <span v-else class="text-caption text-grey-5">-</span>
+                </div>
+
+                <div
+                  v-if="
+                    props.row.fecha_requerida &&
+                    getFechaRequeridaMeta(props.row)
+                  "
+                >
                   <q-badge
                     :color="getFechaRequeridaMeta(props.row).color"
-                    :text-color="getFechaRequeridaMeta(props.row).badgeTextColor || 'white'"
+                    :text-color="
+                      getFechaRequeridaMeta(props.row).badgeTextColor || 'white'
+                    "
                     class="text-weight-bold q-px-xs"
                   >
                     <q-icon
@@ -850,24 +989,6 @@
                   </q-badge>
                 </div>
               </div>
-              <span v-else class="text-caption text-grey-5">-</span>
-            </q-td>
-
-            <!-- Estatus de la Solicitud -->
-            <q-td key="estatus" :props="props" class="text-center">
-              <q-badge
-                v-if="getOrdenEstatus(props.row)"
-                :style="
-                  getOrdenEstatus(props.row)?.color
-                    ? { backgroundColor: getOrdenEstatus(props.row).color }
-                    : null
-                "
-                :color="!getOrdenEstatus(props.row)?.color ? 'primary' : null"
-                class="q-px-sm q-py-xs text-weight-bold"
-              >
-                {{ getOrdenEstatus(props.row)?.nombre }}
-              </q-badge>
-              <span v-else class="text-caption text-grey-5">-</span>
             </q-td>
 
             <!-- Cargo (Sucursal / Depto / Solicitante) -->
@@ -919,398 +1040,447 @@
               </div>
             </q-td>
 
-            <!-- Unidad / Placas -->
-            <q-td key="unidad" :props="props">
-              <div class="row items-center no-wrap q-gutter-x-xs">
-                <q-badge color="primary" class="text-weight-bold q-px-sm py-xs">
-                  {{ props.row.vehicle?.placas || "S/P" }}
-                </q-badge>
-                <span class="text-caption text-grey-8">
-                  {{ getVehicleNombre(props.row.vehicle) }}
-                </span>
-              </div>
+            <!-- Notificados / Enterado (Vo.Bo.) (visible en pestaña Cargo a mi Sucursal/Departamento) -->
+            <q-td
+              v-if="activeTab === 'cargo_mi_sucursal'"
+              key="notificados"
+              :props="props"
+            >
               <div
-                v-if="props.row.vehicle?.serie"
-                class="text-caption text-grey-6 font-mono"
-              >
-                {{ props.row.vehicle.serie }}
-              </div>
-              <div
-                v-if="getVehicleDeptoNombre(props.row.vehicle)"
-                class="text-caption text-grey-7 flex items-center"
-              >
-                <q-icon name="apartment" size="12px" class="q-mr-xs" />
-                {{ getVehicleDeptoNombre(props.row.vehicle) }}
-              </div>
-            </q-td>
-
-            <!-- Litros Solicitados -->
-            <q-td key="lts_solicitados" :props="props" class="text-center">
-              <q-badge
-                color="amber-10"
-                text-color="white"
-                class="q-px-sm q-py-xs text-weight-bold"
-              >
-                <q-icon name="local_gas_station" size="14px" class="q-mr-xs" />
-                {{ props.row.lts_solicitados ?? 0 }} L
-              </q-badge>
-            </q-td>
-
-            <!-- Litros Dispersados / Autorizados -->
-            <q-td key="lts_dispersados" :props="props" class="text-center">
-              <q-badge
                 v-if="
-                  props.row.lts_dispersados !== null &&
-                  props.row.lts_dispersados !== undefined
+                  Array.isArray(props.row.notificados) &&
+                  props.row.notificados.length > 0
                 "
-                color="positive"
-                text-color="white"
-                class="q-px-sm q-py-xs text-weight-bold"
+                class="column q-gutter-y-xs"
+                style="min-width: 240px; max-width: 360px"
               >
-                <q-icon name="check_circle" size="14px" class="q-mr-xs" />
-                {{ props.row.lts_dispersados }} L
-              </q-badge>
-              <span v-else class="text-caption text-grey-5">Pendiente</span>
+                <div
+                  v-for="not in props.row.notificados"
+                  :key="not.id || not.notificado_id"
+                  class="q-pa-xs rounded-borders"
+                  :class="
+                    isMyNotificadoRecord(not)
+                      ? 'bg-teal-1'
+                      : 'bg-grey-1'
+                  "
+                  :style="
+                    isMyNotificadoRecord(not)
+                      ? 'border: 1px solid #80cbc4'
+                      : 'border: 1px solid #e0e0e0'
+                  "
+                >
+                  <div class="row items-center justify-between no-wrap q-gutter-x-xs">
+                    <div class="row items-center no-wrap q-gutter-x-xs ellipsis">
+                      <q-icon
+                        name="person"
+                        size="14px"
+                        :color="isMyNotificadoRecord(not) ? 'teal-9' : 'grey-7'"
+                      />
+                      <span
+                        class="text-caption text-weight-medium ellipsis"
+                        :class="
+                          isMyNotificadoRecord(not) ? 'text-teal-10' : 'text-dark'
+                        "
+                      >
+                        {{
+                          not.notificado?.nombreCompleto ||
+                          `Empleado #${not.notificado_id}`
+                        }}
+                      </span>
+                      <q-badge
+                        v-if="isMyNotificadoRecord(not)"
+                        color="teal"
+                        class="text-weight-bold"
+                        style="font-size: 10px"
+                      >
+                        Tú
+                      </q-badge>
+                    </div>
+
+                    <div class="row items-center no-wrap q-gutter-x-xs">
+                      <q-badge
+                        v-if="not.vobo === true"
+                        color="positive"
+                        class="text-weight-bold q-px-xs"
+                      >
+                        <q-icon name="check_circle" size="12px" class="q-mr-xs" />
+                        Vo.Bo. (SÍ)
+                      </q-badge>
+                      <q-badge
+                        v-else-if="not.vobo === false"
+                        color="negative"
+                        class="text-weight-bold q-px-xs"
+                      >
+                        <q-icon name="cancel" size="12px" class="q-mr-xs" />
+                        No de acuerdo (NO)
+                      </q-badge>
+                      <q-badge
+                        v-else
+                        color="amber-9"
+                        text-color="white"
+                        class="text-weight-bold q-px-xs"
+                      >
+                        <q-icon name="schedule" size="12px" class="q-mr-xs" />
+                        Pendiente
+                      </q-badge>
+
+                      <q-btn
+                        v-if="isMyNotificadoRecord(not)"
+                        dense
+                        unelevated
+                        no-caps
+                        size="xs"
+                        :color="
+                          not.vobo === null || not.vobo === undefined
+                            ? 'teal'
+                            : 'blue-grey-6'
+                        "
+                        :icon="
+                          not.vobo === null || not.vobo === undefined
+                            ? 'how_to_reg'
+                            : 'edit'
+                        "
+                        :label="
+                          not.vobo === null || not.vobo === undefined
+                            ? 'Enterado'
+                            : 'Editar'
+                        "
+                        class="q-px-xs"
+                        @click="openVoboModal(props.row, not)"
+                      >
+                        <q-tooltip>
+                          {{
+                            not.vobo === null || not.vobo === undefined
+                              ? "Marcar como enterado (Vo.Bo. SÍ / NO)"
+                              : "Actualizar mi confirmación de enterado"
+                          }}
+                        </q-tooltip>
+                      </q-btn>
+                    </div>
+                  </div>
+
+                  <div
+                    v-if="Array.isArray(not.a_cargo) && not.a_cargo.length > 0"
+                    class="row q-gutter-xs q-mt-xs"
+                  >
+                    <q-badge
+                      v-for="(itemCargo, idx) in not.a_cargo"
+                      :key="idx"
+                      :color="
+                        itemCargo.tipo === 'sucursal'
+                          ? 'indigo-1'
+                          : 'blue-grey-1'
+                      "
+                      :text-color="
+                        itemCargo.tipo === 'sucursal'
+                          ? 'indigo-10'
+                          : 'blue-grey-10'
+                      "
+                      class="text-weight-medium"
+                      style="font-size: 10px"
+                    >
+                      {{ itemCargo.label }}
+                    </q-badge>
+                  </div>
+
+                  <div
+                    v-if="not.comentarios"
+                    class="text-caption text-grey-8 q-mt-xs"
+                    style="white-space: normal; line-height: 1.25"
+                  >
+                    <q-icon name="comment" size="12px" color="grey-6" class="q-mr-xs" />
+                    <span class="text-italic">{{ not.comentarios }}</span>
+                  </div>
+                </div>
+              </div>
+              <span v-else class="text-caption text-grey-5">Sin notificados</span>
             </q-td>
 
-            <!-- KM Carga / Evento -->
-            <q-td key="km" :props="props" class="text-right">
-              <div class="row items-center justify-end no-wrap q-gutter-x-xs">
-                <span
-                  v-if="props.row.km_evento"
-                  class="text-weight-bold text-orange-10"
+            <!-- Unidad / Placas o Bidón -->
+            <q-td key="unidad" :props="props">
+              <template v-if="isRowBidon(props.row)">
+                <div class="row items-center no-wrap q-gutter-x-xs">
+                  <q-badge
+                    color="amber-9"
+                    text-color="white"
+                    class="text-weight-bold q-px-sm py-xs"
+                  >
+                    <q-icon name="oil_barrel" size="13px" class="q-mr-xs" />
+                    BIDÓN
+                  </q-badge>
+                  <span class="text-caption text-weight-bold text-grey-9">
+                    {{ props.row.bidon?.bidon || "Sin bidón" }}
+                  </span>
+                  <q-badge
+                    v-if="props.row.bidon?.etiqueta"
+                    color="primary"
+                    outline
+                    class="text-caption"
+                  >
+                    {{ props.row.bidon.etiqueta }}
+                  </q-badge>
+                </div>
+                <div
+                  v-if="props.row.bidon?.edenred_id"
+                  class="text-caption text-grey-6 font-mono"
                 >
-                  {{ formatKm(props.row.km_evento) }}
-                </span>
-                <span v-else class="text-caption text-grey-5">No reg.</span>
+                  Edenred: {{ props.row.bidon.edenred_id }}
+                </div>
+                <div
+                  v-if="
+                    props.row.bidon?.sucursal?.nombre ||
+                    props.row.bidon?.departamento?.nombre
+                  "
+                  class="text-caption text-grey-7 flex items-center"
+                >
+                  <q-icon name="apartment" size="12px" class="q-mr-xs" />
+                  {{
+                    [
+                      props.row.bidon?.sucursal?.nombre,
+                      props.row.bidon?.departamento?.nombre,
+                    ]
+                      .filter(Boolean)
+                      .join(" • ")
+                  }}
+                </div>
+              </template>
+              <template v-else>
+                <div class="row items-center no-wrap q-gutter-x-xs">
+                  <q-badge color="primary" class="text-weight-bold q-px-sm py-xs">
+                    {{ props.row.vehicle?.placas || "S/P" }}
+                  </q-badge>
+                  <span class="text-caption text-grey-8">
+                    {{ getVehicleNombre(props.row.vehicle) }}
+                  </span>
+                </div>
+                <div
+                  v-if="props.row.vehicle?.serie"
+                  class="text-caption text-grey-6 font-mono"
+                >
+                  {{ props.row.vehicle.serie }}
+                </div>
+                <div
+                  v-if="getVehicleDeptoNombre(props.row.vehicle)"
+                  class="text-caption text-grey-7 flex items-center"
+                >
+                  <q-icon name="apartment" size="12px" class="q-mr-xs" />
+                  {{ getVehicleDeptoNombre(props.row.vehicle) }}
+                </div>
+              </template>
+            </q-td>
+
+            <!-- Litros Solicitados, Litros Dispersados y KM Carga -->
+            <q-td key="combustible_km" :props="props">
+              <div class="column q-gutter-y-xs">
+                <div class="row items-center no-wrap q-gutter-x-xs">
+                  <span class="text-caption text-grey-7">Sol:</span>
+                  <q-badge
+                    color="amber-10"
+                    text-color="white"
+                    class="q-px-xs text-weight-bold"
+                  >
+                    <q-icon
+                      name="local_gas_station"
+                      size="12px"
+                      class="q-mr-xs"
+                    />
+                    {{ props.row.lts_solicitados ?? 0 }} L
+                  </q-badge>
+                </div>
+
+                <div class="row items-center no-wrap q-gutter-x-xs">
+                  <span class="text-caption text-grey-7">Disp:</span>
+                  <q-badge
+                    v-if="
+                      props.row.lts_dispersados !== null &&
+                      props.row.lts_dispersados !== undefined
+                    "
+                    color="positive"
+                    text-color="white"
+                    class="q-px-xs text-weight-bold"
+                  >
+                    <q-icon name="check_circle" size="12px" class="q-mr-xs" />
+                    {{ props.row.lts_dispersados }} L
+                  </q-badge>
+                  <span v-else class="text-caption text-grey-5">Pendiente</span>
+                </div>
+
+                <div
+                  v-if="!isRowBidon(props.row)"
+                  class="row items-center no-wrap q-gutter-x-xs"
+                >
+                  <span class="text-caption text-grey-7">KM:</span>
+                  <span
+                    v-if="props.row.km_evento !== null && props.row.km_evento !== undefined"
+                    class="text-caption text-weight-bold text-orange-10"
+                  >
+                    {{ formatKm(props.row.km_evento) }}
+                  </span>
+                  <span v-else class="text-caption text-grey-5">Pendiente</span>
+                </div>
+                <div
+                  v-if="
+                    props.row.tipo_combustible?.nombre ||
+                    props.row.tipoCombustible?.nombre
+                  "
+                  class="row items-center no-wrap q-gutter-x-xs"
+                >
+                  <span class="text-caption text-grey-7">Comb:</span>
+                  <q-badge color="blue-grey-2" text-color="blue-grey-10" class="text-caption">
+                    {{
+                      props.row.tipo_combustible?.nombre ||
+                      props.row.tipoCombustible?.nombre
+                    }}
+                  </q-badge>
+                </div>
+              </div>
+            </q-td>
+
+            <!-- Evidencias (Ruta y Evidencia KM) -->
+            <q-td
+              v-if="activeTab !== 'cargo_mi_sucursal'"
+              key="evidencias"
+              :props="props"
+              class="text-center"
+            >
+              <div class="column items-center q-gutter-y-xs">
+                <template v-if="!isRowBidon(props.row)">
+                <!-- 1. Ruta (Google Maps) -->
+                <q-btn
+                  v-if="props.row.recorrido_url"
+                  dense
+                  outline
+                  no-caps
+                  size="sm"
+                  color="primary"
+                  icon="route"
+                  label="Ver ruta"
+                  type="a"
+                  :href="props.row.recorrido_url"
+                  target="_blank"
+                  class="q-px-sm"
+                >
+                  <q-tooltip>Abrir recorrido en Google Maps</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-else-if="
+                    activeTab !== 'cargo_mi_sucursal' &&
+                    !isRowCancelada(props.row)
+                  "
+                  dense
+                  outline
+                  no-caps
+                  size="sm"
+                  color="grey-7"
+                  icon="add_location_alt"
+                  label="Agregar ruta"
+                  class="q-px-sm"
+                  @click="openEvidenciaModal(props.row, 'ruta')"
+                >
+                  <q-tooltip>Agregar URL de ruta (Google Maps)</q-tooltip>
+                </q-btn>
+
+                <!-- 2. Evidencia KM (Odómetro) -->
                 <q-btn
                   v-if="props.row.foto_km_url"
-                  flat
-                  round
                   dense
+                  outline
+                  no-caps
                   size="sm"
-                  color="amber-10"
-                  icon="photo_camera"
+                  :color="
+                    isPdfSource(props.row.foto_km_url)
+                      ? 'negative'
+                      : 'amber-10'
+                  "
+                  :icon="
+                    isPdfSource(props.row.foto_km_url)
+                      ? 'picture_as_pdf'
+                      : 'photo_camera'
+                  "
+                  label="Evidencia KM"
+                  class="q-px-sm"
                   @click="openFotoKmPreview(props.row)"
                 >
                   <q-tooltip>
-                    Ver foto del kilometraje real ({{
-                      formatKm(props.row.km_evento)
+                    Ver evidencia del odómetro ({{
+                      props.row.km_evento !== null &&
+                      props.row.km_evento !== undefined
+                        ? formatKm(props.row.km_evento)
+                        : "KM pendiente"
                     }})
                   </q-tooltip>
                 </q-btn>
-              </div>
-            </q-td>
+                <q-btn
+                  v-else-if="
+                    activeTab !== 'cargo_mi_sucursal' &&
+                    !isRowCancelada(props.row)
+                  "
+                  dense
+                  outline
+                  no-caps
+                  size="sm"
+                  color="amber-10"
+                  icon="add_a_photo"
+                  label="Subir foto KM"
+                  class="q-px-sm"
+                  @click="openEvidenciaModal(props.row, 'foto_km')"
+                >
+                  <q-tooltip>Subir evidencia del odómetro</q-tooltip>
+                </q-btn>
+                </template>
 
-            <!-- Recorrido Google Maps -->
-            <q-td key="recorrido" :props="props" class="text-center">
-              <q-btn
-                v-if="props.row.recorrido_url"
-                dense
-                outline
-                no-caps
-                size="sm"
-                color="primary"
-                icon="route"
-                label="Ver ruta"
-                type="a"
-                :href="props.row.recorrido_url"
-                target="_blank"
-                class="q-px-sm"
-              >
-                <q-tooltip>Abrir recorrido en Google Maps</q-tooltip>
-              </q-btn>
-              <span v-else class="text-caption text-grey-5">-</span>
-            </q-td>
-          </q-tr>
+                <!-- 3. Ticket de Carga (solo cuando ya está Dispersada o ya tiene ticket) -->
+                <q-btn
+                  v-if="props.row.ticket_url"
+                  dense
+                  outline
+                  no-caps
+                  size="sm"
+                  color="teal"
+                  :icon="
+                    isPdfSource(props.row.ticket_url)
+                      ? 'picture_as_pdf'
+                      : 'receipt_long'
+                  "
+                  label="Ver ticket"
+                  class="q-px-sm"
+                  @click="openTicketPreview(props.row)"
+                >
+                  <q-tooltip>Ver evidencia del ticket de carga</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-else-if="
+                    activeTab !== 'cargo_mi_sucursal' &&
+                    isRowDispersada(props.row)
+                  "
+                  dense
+                  outline
+                  no-caps
+                  size="sm"
+                  color="deep-orange"
+                  icon="receipt_long"
+                  label="Ticket pendiente"
+                  class="q-px-sm"
+                  @click="openEvidenciaModal(props.row, 'ticket')"
+                >
+                  <q-tooltip>
+                    Ticket pendiente — clic para subir foto del ticket (se
+                    convierte a PDF)
+                  </q-tooltip>
+                </q-btn>
 
-          <!-- Fila Desplegable: Detalles de Dispersión y Bitácora -->
-          <q-tr
-            v-show="isExpanded(props.row.id)"
-            :props="props"
-            class="bg-grey-1"
-          >
-            <q-td colspan="100%" class="q-pa-sm">
-              <div class="q-mx-md q-gutter-y-sm">
-                <!-- Desplegable 1: Información de la Dispersión -->
-                <q-card flat bordered class="bg-white">
-                  <q-expansion-item
-                    default-opened
-                    header-class="bg-amber-1 text-grey-9"
-                    expand-icon-class="text-primary"
-                  >
-                    <template v-slot:header>
-                      <q-item-section avatar>
-                        <q-icon
-                          name="local_gas_station"
-                          color="amber-9"
-                          size="22px"
-                        />
-                      </q-item-section>
-                      <q-item-section>
-                        <div
-                          class="text-caption text-weight-bold text-grey-9 flex items-center"
-                        >
-                          Dispersión de Combustible - Solicitud #{{
-                            props.row.id
-                          }}
-                          (Placa: {{ props.row.vehicle?.placas || "S/P" }})
-                          <q-badge
-                            v-if="props.row.is_automatica"
-                            color="deep-purple"
-                            class="q-ml-sm"
-                          >
-                            AUTOMÁTICA
-                          </q-badge>
-                        </div>
-                      </q-item-section>
-                      <q-item-section side>
-                        <div class="text-caption text-grey-8">
-                          Solicitados:
-                          <strong class="text-amber-10"
-                            >{{ props.row.lts_solicitados ?? 0 }} L</strong
-                          >
-                          &bull; Autorizados/Dispersados:
-                          <strong class="text-positive">
-                            {{
-                              props.row.lts_dispersados !== null &&
-                              props.row.lts_dispersados !== undefined
-                                ? `${props.row.lts_dispersados} L`
-                                : "Pendiente"
-                            }}
-                          </strong>
-                        </div>
-                      </q-item-section>
-                    </template>
-
-                    <q-separator />
-                    <q-markup-table flat dense separator="horizontal">
-                      <thead>
-                        <tr class="bg-grey-2 text-grey-8">
-                          <th class="text-left">Concepto</th>
-                          <th class="text-left">Fecha Requerida</th>
-                          <th class="text-center">Recorrido (Maps)</th>
-                          <th class="text-left">Notas / Observaciones</th>
-                          <th class="text-right">Kilometraje (KM)</th>
-                          <th class="text-center">Foto KM</th>
-                          <th class="text-center">Litros Solicitados</th>
-                          <th class="text-center">Litros Dispersados</th>
-                          <th class="text-left">Registrado Por</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td class="text-weight-bold text-primary">
-                            Dispersión de gasolina
-                          </td>
-                          <td class="text-weight-bold text-primary">
-                            <div
-                              v-if="props.row.fecha_requerida"
-                              class="row items-center q-gutter-x-xs"
-                            >
-                              <span>{{
-                                formatFecha(props.row.fecha_requerida)
-                              }}</span>
-                              <q-badge
-                                v-if="getFechaRequeridaMeta(props.row)"
-                                :color="getFechaRequeridaMeta(props.row).color"
-                                :text-color="
-                                  getFechaRequeridaMeta(props.row)
-                                    .badgeTextColor || 'white'
-                                "
-                                class="text-weight-bold q-px-xs"
-                              >
-                                <q-icon
-                                  :name="
-                                    getFechaRequeridaMeta(props.row).badgeIcon
-                                  "
-                                  size="12px"
-                                  class="q-mr-xs"
-                                />
-                                {{ getFechaRequeridaMeta(props.row).label }}
-                              </q-badge>
-                            </div>
-                            <span v-else>-</span>
-                          </td>
-                          <td class="text-center">
-                            <q-btn
-                              v-if="props.row.recorrido_url"
-                              dense
-                              outline
-                              no-caps
-                              size="sm"
-                              color="primary"
-                              icon="map"
-                              label="Abrir en Maps"
-                              type="a"
-                              :href="props.row.recorrido_url"
-                              target="_blank"
-                              class="q-px-sm"
-                            />
-                            <span v-else class="text-caption text-grey-5"
-                              >-</span
-                            >
-                          </td>
-                          <td style="max-width: 360px; white-space: normal">
-                            {{ props.row.notas || "-" }}
-                          </td>
-                          <td class="text-right text-weight-medium">
-                            {{
-                              props.row.km_evento
-                                ? formatKm(props.row.km_evento)
-                                : "No reg."
-                            }}
-                          </td>
-                          <td class="text-center">
-                            <q-btn
-                              v-if="props.row.foto_km_url"
-                              dense
-                              outline
-                              no-caps
-                              size="sm"
-                              color="amber-10"
-                              icon="photo_camera"
-                              label="Ver foto KM"
-                              class="q-px-sm"
-                              @click="openFotoKmPreview(props.row)"
-                            />
-                            <span v-else class="text-caption text-grey-5"
-                              >-</span
-                            >
-                          </td>
-                          <td class="text-center font-mono text-weight-bold">
-                            {{ props.row.lts_solicitados ?? 0 }} L
-                          </td>
-                          <td
-                            class="text-center font-mono text-weight-bold text-positive"
-                          >
-                            {{
-                              props.row.lts_dispersados !== null &&
-                              props.row.lts_dispersados !== undefined
-                                ? `${props.row.lts_dispersados} L`
-                                : "Pendiente"
-                            }}
-                          </td>
-                          <td>
-                            {{
-                              props.row.registrador?.empleado?.nombreCompleto ||
-                              props.row.registrador?.name ||
-                              "-"
-                            }}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </q-markup-table>
-                  </q-expansion-item>
-                </q-card>
-
-                <!-- Desplegable 2: Bitácora de Acciones y Movimientos -->
-                <q-card flat bordered class="bg-white">
-                  <q-expansion-item
-                    header-class="bg-blue-grey-1 text-blue-grey-9"
-                    expand-icon-class="text-blue-grey-9"
-                  >
-                    <template v-slot:header>
-                      <q-item-section avatar>
-                        <q-icon name="history" color="blue-8" size="20px" />
-                      </q-item-section>
-                      <q-item-section>
-                        <div
-                          class="text-caption text-weight-bold text-blue-grey-9 flex items-center"
-                        >
-                          Bitácora de Movimientos
-                          <q-badge color="blue-8" class="q-ml-sm">
-                            {{ getBitacora(props.row).length }}
-                          </q-badge>
-                        </div>
-                      </q-item-section>
-                      <q-item-section side>
-                        <div
-                          v-if="getBitacora(props.row).length > 0"
-                          class="text-caption text-grey-7"
-                        >
-                          Último estatus:
-                          <span class="text-weight-bold">{{
-                            getBitacora(props.row)[0]?.estatus?.nombre ||
-                            "Registrado"
-                          }}</span>
-                        </div>
-                      </q-item-section>
-                    </template>
-
-                    <q-separator />
-
-                    <div
-                      v-if="getBitacora(props.row).length === 0"
-                      class="q-pa-sm text-center text-caption text-grey-6"
-                    >
-                      No hay registros de bitácora para esta solicitud de
-                      gasolina.
-                    </div>
-                    <q-markup-table v-else flat dense separator="horizontal">
-                      <thead>
-                        <tr class="bg-grey-2 text-grey-8">
-                          <th class="text-left" style="width: 175px">
-                            Fecha y Hora
-                          </th>
-                          <th class="text-left" style="width: 140px">
-                            Estatus
-                          </th>
-                          <th class="text-left" style="width: 250px">
-                            Usuario / Empleado
-                          </th>
-                          <th class="text-left">Comentarios</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr v-for="b in getBitacora(props.row)" :key="b.id">
-                          <td class="text-caption font-mono">
-                            <q-icon
-                              name="schedule"
-                              size="14px"
-                              class="q-mr-xs text-grey-7"
-                            />
-                            {{ formatFechaHora(b.created_at) }}
-                          </td>
-                          <td>
-                            <q-badge
-                              :style="
-                                b.estatus?.color
-                                  ? { backgroundColor: b.estatus.color }
-                                  : null
-                              "
-                              :color="!b.estatus?.color ? 'primary' : null"
-                              class="q-px-sm"
-                            >
-                              {{ b.estatus?.nombre || "Sin estatus" }}
-                            </q-badge>
-                          </td>
-                          <td>
-                            <div
-                              class="text-weight-medium text-dark flex items-center"
-                            >
-                              <q-icon
-                                :name="b.user?.empleado ? 'badge' : 'person'"
-                                size="16px"
-                                class="q-mr-xs text-grey-7"
-                              />
-                              <span>{{ getUsuarioNombre(b) }}</span>
-                            </div>
-                            <div
-                              v-if="b.user?.empleado && b.user?.name"
-                              class="text-caption text-grey-6 q-ml-md"
-                            >
-                              Usuario: {{ b.user.name }}
-                            </div>
-                          </td>
-                          <td style="white-space: normal">
-                            {{ b.comentarios || b.notas || "-" }}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </q-markup-table>
-                  </q-expansion-item>
-                </q-card>
+                <span
+                  v-if="
+                    (activeTab === 'cargo_mi_sucursal' ||
+                      isRowCancelada(props.row)) &&
+                    !props.row.recorrido_url &&
+                    !props.row.foto_km_url &&
+                    !props.row.ticket_url
+                  "
+                  class="text-caption text-grey-5"
+                >
+                  Sin evidencias
+                </span>
               </div>
             </q-td>
           </q-tr>
@@ -1332,6 +1502,7 @@
               icon-last="skip_next"
               icon-prev="fast_rewind"
               icon-next="fast_forward"
+              @update:model-value="getRows"
             />
           </td>
           <q-space />
@@ -1382,7 +1553,7 @@
             onlyMyUnit ? authStore.authUser?.empleado?.id : null
           "
           @close-request="showAdd = false"
-          @checklist-completed="getForms"
+          @checklist-completed="() => getForms({ force: true })"
         />
       </q-card-section>
     </q-card>
@@ -1447,6 +1618,7 @@
         :auth-endpoint="'/api/gasolina/autorizar'"
         only-gasolina
         @authorized="handleOrderAuthorized"
+        @modificacion-updated="handleModificacionUpdated"
       />
       <q-card-actions align="right" class="bg-grey-2">
         <q-btn flat label="Cerrar" color="grey-8" v-close-popup />
@@ -2032,12 +2204,21 @@
           <q-icon name="photo_camera" size="24px" />
           <div>
             <div class="text-subtitle1 text-weight-bold">
-              Evidencia de Kilometraje - Solicitud #{{ fotoKmRow?.id }} ({{
+              {{
+                fotoKmPreviewMode === "ticket"
+                  ? "Evidencia de Ticket"
+                  : "Evidencia de Kilometraje"
+              }}
+              - Solicitud #{{ fotoKmRow?.id }} ({{
                 fotoKmRow?.vehicle?.placas || "S/P"
               }})
             </div>
             <div class="text-caption text-blue-1">
-              Verifica que la foto coincida con el kilometraje capturado
+              {{
+                fotoKmPreviewMode === "ticket"
+                  ? "Ticket de carga de combustible"
+                  : "Verifica que la foto coincida con el kilometraje capturado"
+              }}
             </div>
           </div>
         </div>
@@ -2045,6 +2226,7 @@
       </q-card-section>
 
       <q-card-section
+        v-if="fotoKmPreviewMode !== 'ticket'"
         class="q-py-sm q-px-md bg-amber-1 row items-center justify-between"
       >
         <div class="text-subtitle2 text-grey-9">
@@ -2063,25 +2245,35 @@
       <q-separator />
 
       <q-card-section class="q-pa-sm bg-grey-10 flex flex-center">
+        <iframe
+          v-if="currentPreviewEvidenciaUrl && isPdfSource(currentPreviewEvidenciaUrl)"
+          :src="currentPreviewEvidenciaUrl"
+          title="Evidencia PDF"
+          style="width: 100%; height: 72vh; border: 0; background: #fff"
+        />
         <img
-          v-if="fotoKmRow?.foto_km_url"
-          :src="fotoKmRow.foto_km_url"
-          alt="Foto Kilometraje"
+          v-else-if="currentPreviewEvidenciaUrl"
+          :src="currentPreviewEvidenciaUrl"
+          alt="Evidencia"
           style="max-width: 100%; max-height: 72vh; object-fit: contain"
         />
       </q-card-section>
 
       <q-card-actions align="between" class="bg-grey-2 q-px-md">
         <q-btn
-          v-if="fotoKmRow?.foto_km_url"
+          v-if="currentPreviewEvidenciaUrl"
           flat
           dense
           no-caps
           color="primary"
           icon="open_in_new"
-          label="Abrir imagen en pestaña nueva"
+          :label="
+            isPdfSource(currentPreviewEvidenciaUrl)
+              ? 'Abrir PDF en pestaña nueva'
+              : 'Abrir imagen en pestaña nueva'
+          "
           type="a"
-          :href="fotoKmRow.foto_km_url"
+          :href="currentPreviewEvidenciaUrl"
           target="_blank"
         />
         <q-btn flat label="Cerrar" color="grey-8" v-close-popup />
@@ -2089,201 +2281,54 @@
     </q-card>
   </q-dialog>
 
+  <!-- Modal: Actualizar Evidencia Puntual (Ruta, Foto KM o Ticket) -->
+  <GasolinaEvidenciaDialog
+    v-if="showEvidenciaModal"
+    v-model="showEvidenciaModal"
+    :row="evidenciaRow"
+    :tipo="evidenciaModalType"
+    @saved="onEvidenciaSaved"
+  />
+
   <!-- Modal: Descargar Reporte en Excel de Dispersiones y Rutas -->
-  <q-dialog v-model="showExportModal" persistent>
-    <q-card style="width: 520px; max-width: 95vw">
-      <q-card-section
-        class="row items-center justify-between bg-positive text-white q-py-sm"
-      >
-        <div class="row items-center q-gutter-x-sm">
-          <q-icon name="table_view" size="26px" />
-          <div>
-            <div class="text-subtitle1 text-weight-bold">
-              Descargar Reporte de Dispersiones y Rutas
-            </div>
-            <div class="text-caption text-white-8">
-              Exportar a Excel folio, unidad, solicitante, litros, ruta, fecha y estatus
-            </div>
-          </div>
-        </div>
-        <q-btn
-          icon="close"
-          flat
-          round
-          dense
-          v-close-popup
-          :disable="exportingExcel"
-        />
-      </q-card-section>
+  <GasolinaExportExcelDialog
+    v-if="showExportModal"
+    v-model="showExportModal"
+    :estatus-options="exportEstatusOptions"
+    :filter-form="filterForm"
+    :only-my-unit="onlyMyUnit"
+  />
 
-      <q-card-section class="q-pa-md q-gutter-y-md">
-        <div>
-          <div class="text-subtitle2 text-weight-bold text-grey-9 q-mb-xs">
-            Seleccione el periodo a exportar:
-          </div>
-          <div class="column q-gutter-y-xs bg-grey-1 q-pa-sm rounded-borders border-grey">
-            <q-radio
-              v-model="exportForm.periodo"
-              val="esta_semana"
-              color="positive"
-              label="Esta semana (Lunes a Domingo actual)"
-              class="text-weight-medium"
-            />
-            <q-radio
-              v-model="exportForm.periodo"
-              val="semana_anterior"
-              color="positive"
-              label="Semana anterior (Lunes a Domingo pasado)"
-              class="text-weight-medium"
-            />
-            <q-radio
-              v-model="exportForm.periodo"
-              val="rango"
-              color="positive"
-              label="Rango de fechas personalizado"
-              class="text-weight-medium"
-            />
-          </div>
-        </div>
+  <!-- Modal: Marcar Enterado / Vo.Bo. de Notificado -->
+  <GasolinaVoboDialog
+    v-if="showVoboModal"
+    v-model="showVoboModal"
+    :row="voboRow"
+    :notificado-record="voboNotificadoRecord"
+    @saved="onVoboSaved"
+  />
 
-        <div
-          v-if="exportForm.periodo === 'rango'"
-          class="row q-col-gutter-sm q-pt-xs"
-        >
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="exportForm.fecha_desde"
-              type="date"
-              label="Fecha Desde *"
-              stack-label
-              outlined
-              dense
-              bg-color="white"
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="exportForm.fecha_hasta"
-              type="date"
-              label="Fecha Hasta *"
-              stack-label
-              outlined
-              dense
-              bg-color="white"
-            />
-          </div>
-        </div>
+  <!-- Modal: Solicitar Modificación (Ruta / Usuario Final) -->
+  <GasolinaModificacionDialog
+    v-if="showModificacionModal"
+    v-model="showModificacionModal"
+    :row="modificacionRow"
+    :estatus-nombre="getOrdenEstatus(modificacionRow)?.nombre || ''"
+    :empleados="catalogs.empleados"
+    @saved="handleModificacionUpdated"
+  />
 
-        <div>
-          <div class="text-subtitle2 text-weight-bold text-grey-9 q-mb-xs">
-            Tipo de solicitudes a exportar:
-          </div>
-          <div class="column q-gutter-y-xs bg-grey-1 q-pa-sm rounded-borders border-grey">
-            <q-radio
-              v-model="exportForm.tipo_solicitud"
-              val="ambas"
-              color="positive"
-              label="Ambas (Automáticas y Manuales)"
-              class="text-weight-medium"
-            />
-            <q-radio
-              v-model="exportForm.tipo_solicitud"
-              val="manuales"
-              color="primary"
-              label="Solo solicitudes Manuales"
-              class="text-weight-medium"
-            />
-            <q-radio
-              v-model="exportForm.tipo_solicitud"
-              val="automaticas"
-              color="deep-purple"
-              label="Solo solicitudes Automáticas"
-              class="text-weight-medium"
-            />
-          </div>
-        </div>
-
-        <div>
-          <div class="row items-center justify-between q-mb-xs">
-            <div class="text-subtitle2 text-weight-bold text-grey-9">
-              Estatus a incluir en el reporte: *
-            </div>
-            <div class="row items-center q-gutter-x-xs">
-              <q-btn
-                flat
-                dense
-                no-caps
-                size="sm"
-                color="primary"
-                label="Seleccionar todos"
-                @click="selectAllExportEstatus"
-              />
-              <q-btn
-                flat
-                dense
-                no-caps
-                size="sm"
-                color="grey-7"
-                label="Limpiar"
-                @click="exportForm.estatus_ids = []"
-              />
-            </div>
-          </div>
-          <div
-            class="row q-col-gutter-xs bg-grey-1 q-pa-sm rounded-borders border-grey"
-          >
-            <div
-              v-for="opt in exportEstatusOptions"
-              :key="opt.id"
-              class="col-6"
-            >
-              <q-checkbox
-                v-model="exportForm.estatus_ids"
-                :val="opt.id"
-                :color="opt.color"
-                :label="opt.label"
-                dense
-                class="text-weight-medium"
-              />
-            </div>
-          </div>
-          <div
-            v-if="exportForm.estatus_ids.length === 0"
-            class="text-negative text-caption q-mt-xs flex items-center"
-          >
-            <q-icon name="error" size="16px" class="q-mr-xs" />
-            Debe seleccionar al menos un estatus para exportar.
-          </div>
-        </div>
-      </q-card-section>
-
-      <q-separator />
-
-      <q-card-actions align="right" class="bg-grey-1 q-pa-sm">
-        <q-btn
-          flat
-          label="Cancelar"
-          color="grey-8"
-          v-close-popup
-          :disable="exportingExcel"
-        />
-        <q-btn
-          unelevated
-          color="positive"
-          icon="download"
-          label="Descargar Excel"
-          class="text-weight-bold q-px-md"
-          :loading="exportingExcel"
-          :disable="exportForm.estatus_ids.length === 0"
-          @click="downloadExcelReport"
-        />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+  <!-- Modal: Confirmar Cancelación de Solicitud -->
+  <GasolinaCancelarDialog
+    v-if="showCancelarModal"
+    v-model="showCancelarModal"
+    :row="cancelarRow"
+    @cancelled="onSolicitudCancelled"
+  />
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, watch, defineAsyncComponent } from "vue";
 import { useRoute } from "vue-router";
 import { date, useQuasar } from "quasar";
 import { useAuthStore } from "src/stores/auth";
@@ -2296,9 +2341,40 @@ import {
 } from "src/boot/functions";
 
 import BaseDialog from "src/bases/BaseDialog.vue";
-import ServiceCard from "src/components/CoordinacionCompras/ServiceCard.vue";
-import GasolinaForm from "src/components/CoordinacionCompras/GasolinaForm.vue";
-import GasolinaAutomaticaDialog from "src/components/CoordinacionCompras/GasolinaAutomaticaDialog.vue";
+import { isPdfSource } from "src/utils/imageToCompressedPdf";
+
+const ServiceCard = defineAsyncComponent(() =>
+  import("src/components/CoordinacionCompras/ServiceCard.vue")
+);
+const GasolinaForm = defineAsyncComponent(() =>
+  import("src/components/CoordinacionCompras/GasolinaForm.vue")
+);
+const GasolinaAutomaticaDialog = defineAsyncComponent(() =>
+  import("src/components/CoordinacionCompras/GasolinaAutomaticaDialog.vue")
+);
+const GasolinaEvidenciaDialog = defineAsyncComponent(() =>
+  import(
+    "src/components/CoordinacionCompras/gasolina/GasolinaEvidenciaDialog.vue"
+  )
+);
+const GasolinaExportExcelDialog = defineAsyncComponent(() =>
+  import(
+    "src/components/CoordinacionCompras/gasolina/GasolinaExportExcelDialog.vue"
+  )
+);
+const GasolinaVoboDialog = defineAsyncComponent(() =>
+  import("src/components/CoordinacionCompras/gasolina/GasolinaVoboDialog.vue")
+);
+const GasolinaModificacionDialog = defineAsyncComponent(() =>
+  import(
+    "src/components/CoordinacionCompras/gasolina/GasolinaModificacionDialog.vue"
+  )
+);
+const GasolinaCancelarDialog = defineAsyncComponent(() =>
+  import(
+    "src/components/CoordinacionCompras/gasolina/GasolinaCancelarDialog.vue"
+  )
+);
 
 const props = defineProps({
   onlyMyUnit: {
@@ -2332,22 +2408,68 @@ const showDispersar = ref(false);
 const savingDispersar = ref(false);
 const showFotoKmDialog = ref(false);
 const fotoKmRow = ref(null);
+const fotoKmPreviewMode = ref("foto_km"); // 'foto_km' | 'ticket'
+
+const currentPreviewEvidenciaUrl = computed(() => {
+  if (!fotoKmRow.value) return null;
+  return fotoKmPreviewMode.value === "ticket"
+    ? fotoKmRow.value.ticket_url
+    : fotoKmRow.value.foto_km_url;
+});
+
+const isRowDispersada = (row) => {
+  return (getOrdenEstatus(row)?.nombre || "").trim().toLowerCase() === "dispersada";
+};
+
+const isRowCancelada = (row) => {
+  return (getOrdenEstatus(row)?.nombre || "").trim().toLowerCase() === "cancelada";
+};
+
+const isRowBidon = (row) => {
+  return (
+    row?.tipo_destino === "bidon" ||
+    (!row?.vehicle_id && Boolean(row?.bidon_id || row?.bidon))
+  );
+};
+
+const openEvidenciaModalGuard = (row) => {
+  return activeTab.value === "cargo_mi_sucursal" || isRowCancelada(row);
+};
+
+const showEvidenciaModal = ref(false);
+const evidenciaModalType = ref("ruta"); // 'ruta' | 'foto_km' | 'ticket'
+const evidenciaRow = ref(null);
+
+const openEvidenciaModal = (row, tipo) => {
+  if (openEvidenciaModalGuard(row)) return;
+  if (isRowBidon(row) && tipo !== "ticket") return;
+  evidenciaRow.value = row;
+  evidenciaModalType.value = tipo;
+  showEvidenciaModal.value = true;
+};
+
+const onEvidenciaSaved = ({ vehicleId, kmEvento } = {}) => {
+  if (kmEvento !== null && kmEvento !== undefined && kmEvento !== "") {
+    syncVehicleUltimoKm(vehicleId, kmEvento);
+  }
+  getRows(current_page.value);
+};
 
 const openFotoKmPreview = (row) => {
   if (!row?.foto_km_url) return;
+  fotoKmPreviewMode.value = "foto_km";
+  fotoKmRow.value = row;
+  showFotoKmDialog.value = true;
+};
+
+const openTicketPreview = (row) => {
+  if (!row?.ticket_url) return;
+  fotoKmPreviewMode.value = "ticket";
   fotoKmRow.value = row;
   showFotoKmDialog.value = true;
 };
 
 const showExportModal = ref(false);
-const exportingExcel = ref(false);
-const exportForm = ref({
-  periodo: "esta_semana",
-  tipo_solicitud: "ambas",
-  estatus_ids: [],
-  fecha_desde: date.formatDate(new Date(), "YYYY-MM-DD"),
-  fecha_hasta: date.formatDate(new Date(), "YYYY-MM-DD"),
-});
 
 const exportEstatusOptions = computed(() => {
   return [
@@ -2375,127 +2497,16 @@ const exportEstatusOptions = computed(() => {
       label: "No Autorizadas",
       color: "negative",
     },
+    {
+      id: estatusCanceladaId.value ? Number(estatusCanceladaId.value) : null,
+      label: "Canceladas",
+      color: "grey-8",
+    },
   ].filter((o) => Boolean(o.id));
 });
 
-const selectAllExportEstatus = () => {
-  exportForm.value.estatus_ids = exportEstatusOptions.value.map((o) => o.id);
-};
-
 const openExportModal = () => {
-  exportForm.value.periodo = "esta_semana";
-  exportForm.value.tipo_solicitud = "ambas";
-  selectAllExportEstatus();
-  exportForm.value.fecha_desde = date.formatDate(new Date(), "YYYY-MM-DD");
-  exportForm.value.fecha_hasta = date.formatDate(new Date(), "YYYY-MM-DD");
   showExportModal.value = true;
-};
-
-const downloadExcelReport = async () => {
-  if (
-    !Array.isArray(exportForm.value.estatus_ids) ||
-    exportForm.value.estatus_ids.length === 0
-  ) {
-    $q.notify({
-      type: "warning",
-      message: "Debe seleccionar al menos un estatus para exportar.",
-      position: "top",
-    });
-    return;
-  }
-
-  if (exportForm.value.periodo === "rango") {
-    if (!exportForm.value.fecha_desde || !exportForm.value.fecha_hasta) {
-      $q.notify({
-        type: "warning",
-        message: "Seleccione la fecha de inicio y fecha fin para el rango.",
-        position: "top",
-      });
-      return;
-    }
-    if (exportForm.value.fecha_desde > exportForm.value.fecha_hasta) {
-      $q.notify({
-        type: "warning",
-        message: "La fecha desde no puede ser mayor que la fecha hasta.",
-        position: "top",
-      });
-      return;
-    }
-  }
-
-  exportingExcel.value = true;
-  try {
-    const isAutomaticaExport =
-      exportForm.value.tipo_solicitud === "automaticas"
-        ? true
-        : exportForm.value.tipo_solicitud === "manuales"
-        ? false
-        : null;
-
-    const payload = {
-      ...filterForm.value,
-      is_automatica: isAutomaticaExport,
-      tipo_solicitud: exportForm.value.tipo_solicitud,
-      estatus_id: exportForm.value.estatus_ids,
-      estatus_ids: exportForm.value.estatus_ids,
-      periodo: exportForm.value.periodo,
-      fecha_desde:
-        exportForm.value.periodo === "rango"
-          ? exportForm.value.fecha_desde
-          : null,
-      fecha_hasta:
-        exportForm.value.periodo === "rango"
-          ? exportForm.value.fecha_hasta
-          : null,
-      only_my_unit: onlyMyUnit.value,
-    };
-
-    const res = await sendRequest(
-      "POST",
-      payload,
-      "/api/gasolina/export-excel",
-      ""
-    );
-
-    if (res && res.file_base64) {
-      const byteCharacters = atob(res.file_base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i);
-      }
-      const byteArray = new Uint8Array(byteNumbers);
-      const blob = new Blob([byteArray], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      link.href = url;
-      link.setAttribute(
-        "download",
-        res.file_name ||
-          `Reporte_Dispersiones_Gasolina_${date.formatDate(
-            new Date(),
-            "YYYY-MM-DD"
-          )}.xlsx`
-      );
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      $q.notify({
-        type: "positive",
-        message: "Reporte en Excel descargado correctamente.",
-        position: "top",
-      });
-      showExportModal.value = false;
-    }
-  } catch (error) {
-    console.error("Error al exportar reporte en Excel:", error);
-  } finally {
-    exportingExcel.value = false;
-  }
 };
 
 // Estado de selección masiva y modal de autorización de golpe
@@ -2649,6 +2660,7 @@ const canDispersarGasolina = computed(() => {
 });
 
 const showCheckboxColumn = computed(() => {
+  if (activeTab.value === "cargo_mi_sucursal") return false;
   return canAuthorizeGasolina.value || canDispersarGasolina.value;
 });
 
@@ -2829,7 +2841,6 @@ const submitBulkDispersar = async () => {
       selectedDispersarRows.value = [];
       showBulkDispersarModal.value = false;
       getRows(current_page.value);
-      getForms();
     }
   } finally {
     submittingBulkDispersar.value = false;
@@ -2944,7 +2955,6 @@ const submitBulkAuth = async () => {
       showBulkAuthModal.value = false;
       selectedRows.value = [];
       await getRows(current_page.value);
-      await getForms();
     }
   } catch (error) {
     console.error("Error al autorizar solicitudes masivas:", error);
@@ -2953,8 +2963,6 @@ const submitBulkAuth = async () => {
   }
 };
 
-const expandedIds = ref([]);
-const allExpanded = ref(false);
 
 const next_page_url = ref("");
 const prev_page_url = ref("");
@@ -2965,6 +2973,8 @@ const totalRegistros = ref(0);
 const catalogs = ref({
   next_id: null,
   vehicles: [],
+  bidones: [],
+  tipos_combustible: [],
   empleados: [],
   sucursales_cargo: [],
   deptos_cargo: [],
@@ -2992,10 +3002,12 @@ const statusCounts = ref({
   no_autorizado: 0,
   manuales: 0,
   automaticas: 0,
+  cargo_mi_sucursal: 0,
   solicitado_id: null,
   por_dispersar_id: null,
   dispersado_id: null,
   no_autorizado_id: null,
+  cancelada_id: null,
 });
 
 const estatusSolicitadoId = computed(() => {
@@ -3033,6 +3045,16 @@ const estatusNoAutorizadoId = computed(() => {
     statusCounts.value?.no_autorizado_id ||
     catalogs.value?.estatus?.find(
       (e) => (e.nombre || "").trim().toLowerCase() === "no autorizado"
+    )?.id ||
+    null
+  );
+});
+
+const estatusCanceladaId = computed(() => {
+  return (
+    statusCounts.value?.cancelada_id ||
+    catalogs.value?.estatus?.find(
+      (e) => (e.nombre || "").trim().toLowerCase() === "cancelada"
     )?.id ||
     null
   );
@@ -3090,6 +3112,69 @@ const countAutomaticas = computed(() => {
   return rows.value.filter((r) => Boolean(r.is_automatica)).length;
 });
 
+const countCargoMiSucursal = computed(() => {
+  if (
+    statusCounts.value &&
+    statusCounts.value.cargo_mi_sucursal !== undefined &&
+    statusCounts.value.cargo_mi_sucursal !== null
+  ) {
+    return Number(statusCounts.value.cargo_mi_sucursal);
+  }
+  return 0;
+});
+
+// Estado y lógica para Vo.Bo. / Enterado de notificados
+const showVoboModal = ref(false);
+const voboRow = ref(null);
+const voboNotificadoRecord = ref(null);
+
+const currentEmpleadoId = computed(() => {
+  return authStore.authUser?.empleado?.id
+    ? Number(authStore.authUser.empleado.id)
+    : null;
+});
+
+const isMyNotificadoRecord = (not) => {
+  if (!not || !currentEmpleadoId.value) return false;
+  const notId = Number(not.notificado_id || not.notificado?.id || 0);
+  return notId > 0 && notId === currentEmpleadoId.value;
+};
+
+const getMyNotificadoRecord = (row) => {
+  if (!row || !Array.isArray(row.notificados) || !currentEmpleadoId.value) {
+    return null;
+  }
+  return row.notificados.find((n) => isMyNotificadoRecord(n)) || null;
+};
+
+const openVoboModal = (row, notRecord = null) => {
+  const targetRecord = notRecord || getMyNotificadoRecord(row);
+  if (!row || !targetRecord) return;
+  voboRow.value = row;
+  voboNotificadoRecord.value = targetRecord;
+  showVoboModal.value = true;
+};
+
+const onVoboSaved = (res) => {
+  const updated = res?.data && res.data.id ? res.data : res?.id ? res : null;
+  if (updated) {
+    const idx = rows.value.findIndex(
+      (r) => Number(r.id) === Number(updated.id)
+    );
+    if (idx !== -1) {
+      rows.value.splice(idx, 1, updated);
+    }
+    if (
+      selectedRow.value &&
+      Number(selectedRow.value.id) === Number(updated.id)
+    ) {
+      selectedRow.value = updated;
+    }
+  } else {
+    getRows(current_page.value);
+  }
+};
+
 const isEstatusActive = (estatusId) => {
   return (
     estatusId !== null &&
@@ -3111,8 +3196,10 @@ const filterByStatus = (estatusId) => {
 };
 
 const onTabChange = (tabName) => {
-  filterForm.value.is_automatica = tabName === "automaticas";
+  filterForm.value.is_automatica =
+    tabName === "automaticas" ? true : tabName === "manuales" ? false : null;
   filterForm.value.estatus_id = null;
+  selectedRows.value = [];
   selectedDispersarRows.value = [];
   getRows(1);
 };
@@ -3149,38 +3236,30 @@ const clearFilters = () => {
     suc_cargo_id: null,
     depto_cargo_id: null,
     estatus_id: null,
-    is_automatica: activeTab.value === "automaticas",
+    is_automatica:
+      activeTab.value === "automaticas"
+        ? true
+        : activeTab.value === "manuales"
+        ? false
+        : null,
   };
   getRows(1);
 };
 
-const columns = [
+const baseColumns = [
   {
     name: "folio",
     align: "left",
     field: "id",
-    label: "Folio",
+    label: "Folio / Estatus",
     sortable: true,
   },
   {
-    name: "fecha",
+    name: "fechas",
     align: "left",
     field: "created_at",
-    label: "Fecha Solicitud",
+    label: "Solicitud / Requerida",
     sortable: true,
-  },
-  {
-    name: "fecha_requerida",
-    align: "left",
-    field: "fecha_requerida",
-    label: "Fecha Requerida",
-    sortable: true,
-  },
-  {
-    name: "estatus",
-    align: "center",
-    field: "estatus",
-    label: "Estatus",
   },
   {
     name: "cargo",
@@ -3195,32 +3274,40 @@ const columns = [
     label: "Unidad / Placas",
   },
   {
-    name: "lts_solicitados",
-    align: "center",
+    name: "combustible_km",
+    align: "left",
     field: "lts_solicitados",
-    label: "Lts. Solicitados",
+    label: "Litros / KM Carga",
   },
   {
-    name: "lts_dispersados",
-    align: "center",
-    field: "lts_dispersados",
-    label: "Lts. Dispersados",
-  },
-  {
-    name: "km",
-    align: "right",
-    field: "km_evento",
-    label: "KM Carga",
-  },
-  {
-    name: "recorrido",
+    name: "evidencias",
     align: "center",
     field: "recorrido_url",
-    label: "Recorrido",
+    label: "Evidencias",
   },
 ];
 
+const columns = computed(() => {
+  if (activeTab.value === "cargo_mi_sucursal") {
+    return [
+      baseColumns[0],
+      baseColumns[1],
+      baseColumns[2],
+      {
+        name: "notificados",
+        align: "left",
+        field: "notificados",
+        label: "Notificados / Enterado (Vo.Bo.)",
+      },
+      baseColumns[3],
+      baseColumns[4],
+    ];
+  }
+  return baseColumns;
+});
+
 const canEdit = (row) => {
+  if (isRowCancelada(row)) return false;
   const isAdmin = checkRole("Admin");
   const isCoordinadorCompras = checkPuestoIncludes("Coordinador de compras");
   const isDirectorAdmin = checkRole("Director administrativo");
@@ -3229,8 +3316,32 @@ const canEdit = (row) => {
     isAdmin ||
     (isCoordinadorCompras && estatus !== "Solicitado") ||
     isDirectorAdmin ||
-    estatus === "Solicitado"
+    estatus === "Solicitado" ||
+    (Boolean(row?.evidencia_pendiente) && estatus !== "No Autorizado")
   );
+};
+
+const canCancel = (row) => {
+  if (!row || !currentEmpleadoId.value) return false;
+  if (!isRowSolicitado(row)) return false;
+  const solicitanteId = Number(row.solicitado_por || row.solicitante?.id || 0);
+  return solicitanteId > 0 && solicitanteId === currentEmpleadoId.value;
+};
+
+const showCancelarModal = ref(false);
+const cancelarRow = ref(null);
+
+const openCancelarModal = (row) => {
+  if (!row || !canCancel(row)) return;
+  cancelarRow.value = row;
+  showCancelarModal.value = true;
+};
+
+const onSolicitudCancelled = (cancelledId) => {
+  selectedRows.value = selectedRows.value.filter(
+    (r) => Number(r.id) !== Number(cancelledId)
+  );
+  getRows(current_page.value);
 };
 
 const canMarcarDispersada = (row) => {
@@ -3256,28 +3367,6 @@ const getBitacora = (row) => {
     if (timeB !== timeA) return timeB - timeA;
     return (b.id || 0) - (a.id || 0);
   });
-};
-
-const getUsuarioNombre = (item) => {
-  const empleado = item?.user?.empleado;
-  if (empleado) {
-    if (empleado.nombreCompleto) return empleado.nombreCompleto;
-    const partes = [
-      empleado.nombre,
-      empleado.segundo_nombre,
-      empleado.apellido_paterno,
-      empleado.apellido_materno,
-    ]
-      .filter(Boolean)
-      .join(" ");
-    if (partes.trim()) return partes;
-  }
-  return item?.user?.name || "Sin usuario";
-};
-
-const formatFechaHora = (fechaStr) => {
-  if (!fechaStr) return "-";
-  return date.formatDate(fechaStr, "DD/MM/YYYY hh:mm A");
 };
 
 const formatRemainingDiff = (diffMinutes) => {
@@ -3367,29 +3456,6 @@ const getFechaRequeridaMeta = (row) => {
     label: `En ${diffDays} días`,
     tooltip: `Programada para dentro de ${diffDays} días`,
   };
-};
-
-const isExpanded = (id) => {
-  return expandedIds.value.includes(id);
-};
-
-const toggleRowExpand = (id) => {
-  const idx = expandedIds.value.indexOf(id);
-  if (idx > -1) {
-    expandedIds.value.splice(idx, 1);
-  } else {
-    expandedIds.value.push(id);
-  }
-};
-
-const toggleExpandAll = () => {
-  if (allExpanded.value) {
-    expandedIds.value = [];
-    allExpanded.value = false;
-  } else {
-    expandedIds.value = rows.value.map((r) => r.id);
-    allExpanded.value = true;
-  }
 };
 
 const getVehicleNombre = (veh) => {
@@ -3537,7 +3603,6 @@ const submitDispersar = async () => {
     if (res) {
       showDispersar.value = false;
       getRows(current_page.value);
-      getForms();
     }
   } catch (err) {
     console.error("Error al marcar como dispersada:", err);
@@ -3555,7 +3620,60 @@ const handleOrderAuthorized = (updatedOrden) => {
   }
   showShow.value = false;
   getRows(current_page.value);
-  getForms();
+};
+
+// Estado y lógica para Solicitar Modificación (Ruta / Usuario Final)
+const showModificacionModal = ref(false);
+const modificacionRow = ref(null);
+
+const canRequestModificacion = (row) => {
+  if (!row) return false;
+  const estatus = (getOrdenEstatus(row)?.nombre || "").trim().toLowerCase();
+  return [
+    "autorizado",
+    "autorizada",
+    "por dispersar",
+    "dispersada",
+    "dispersado",
+  ].includes(estatus);
+};
+
+const getPendingModificacionesCount = (row) => {
+  if (!row || !Array.isArray(row.modificaciones)) return 0;
+  return row.modificaciones.filter(
+    (m) => m.autorizado === null || m.autorizado === undefined
+  ).length;
+};
+
+const openModificacionModal = (row) => {
+  if (!row || !canRequestModificacion(row)) return;
+  modificacionRow.value = row;
+  showModificacionModal.value = true;
+};
+
+const handleModificacionUpdated = (updatedOrden) => {
+  const updated =
+    updatedOrden?.data && updatedOrden.data.id
+      ? updatedOrden.data
+      : updatedOrden?.id
+      ? updatedOrden
+      : null;
+  if (updated) {
+    const idx = rows.value.findIndex(
+      (r) => Number(r.id) === Number(updated.id)
+    );
+    if (idx !== -1) {
+      rows.value.splice(idx, 1, updated);
+    }
+    if (
+      selectedRow.value &&
+      Number(selectedRow.value.id) === Number(updated.id)
+    ) {
+      selectedRow.value = updated;
+    }
+  } else {
+    getRows(current_page.value);
+  }
 };
 
 const enrichEmpleadosCatalog = async (empleadosList) => {
@@ -3606,36 +3724,90 @@ const enrichEmpleadosCatalog = async (empleadosList) => {
   }
 };
 
-const getForms = async () => {
-  const res = await sendRequest("GET", null, "/api/gasolina/forms", "");
-  if (res) {
-    catalogs.value = {
-      next_id: res.next_id || null,
-      vehicles: res.vehicles || [],
-      empleados: res.empleados || [],
-      sucursales_cargo: res.sucursales_cargo || [],
-      deptos_cargo: res.deptos_cargo || [],
-      estatus: res.estatus || [],
-    };
-    if (res.status_counts) {
-      statusCounts.value = {
-        ...statusCounts.value,
-        ...res.status_counts,
-      };
+const FORMS_CACHE_TTL_MS = 5 * 60 * 1000;
+let formsLoadedAt = 0;
+let formsInFlightPromise = null;
+
+const syncVehicleUltimoKm = (vehicleId, kmEvento) => {
+  const vehId = Number(vehicleId || 0);
+  const km = Number(kmEvento);
+  if (!vehId || !Number.isFinite(km) || km <= 0) return;
+
+  const updateList = (list) => {
+    if (!Array.isArray(list)) return;
+    const item = list.find((v) => Number(v.id) === vehId);
+    if (item && km > Number(item.ultimo_km || 0)) {
+      item.ultimo_km = km;
     }
-    filteredVehicles.value = onlyMyUnit.value
-      ? assignedVehicles.value
-      : catalogs.value.vehicles;
-    filteredSucursalesCargo.value = catalogs.value.sucursales_cargo;
-    enrichEmpleadosCatalog(catalogs.value.empleados);
+  };
+  updateList(catalogs.value.vehicles);
+  updateList(assignedVehicles.value);
+};
+
+const getForms = async ({ force = false } = {}) => {
+  if (
+    !force &&
+    formsLoadedAt > 0 &&
+    Date.now() - formsLoadedAt < FORMS_CACHE_TTL_MS &&
+    catalogs.value.vehicles.length > 0
+  ) {
+    return;
   }
+  if (formsInFlightPromise) {
+    return formsInFlightPromise;
+  }
+
+  formsInFlightPromise = (async () => {
+    try {
+      const response = await api.get("/api/gasolina/forms");
+      const res = response?.data?.data ?? response?.data;
+      if (res) {
+        formsLoadedAt = Date.now();
+        catalogs.value = {
+          next_id: res.next_id || null,
+          vehicles: res.vehicles || [],
+          bidones: res.bidones || [],
+          tipos_combustible: res.tipos_combustible || [],
+          empleados: res.empleados || [],
+          sucursales_cargo: res.sucursales_cargo || [],
+          deptos_cargo: res.deptos_cargo || [],
+          estatus: res.estatus || [],
+          fecha_actual: res.fecha_actual || null,
+          trimestre_actual: res.trimestre_actual || null,
+          anio_actual: res.anio_actual || null,
+          documentos_checklist: res.documentos_checklist || null,
+        };
+        if (res.status_counts) {
+          statusCounts.value = {
+            ...statusCounts.value,
+            ...res.status_counts,
+          };
+        }
+        filteredVehicles.value = onlyMyUnit.value
+          ? assignedVehicles.value
+          : catalogs.value.vehicles;
+        filteredSucursalesCargo.value = catalogs.value.sucursales_cargo;
+        enrichEmpleadosCatalog(catalogs.value.empleados);
+      }
+    } catch (err) {
+      console.error("Error cargando catálogos de gasolina:", err);
+    } finally {
+      formsInFlightPromise = null;
+    }
+  })();
+
+  return formsInFlightPromise;
 };
 
 const isSolicitudCerrada = (row) => {
   const estatusNombre = (getOrdenEstatus(row)?.nombre || "")
     .trim()
     .toLowerCase();
-  return estatusNombre === "dispersada" || estatusNombre === "no autorizado";
+  return (
+    estatusNombre === "dispersada" ||
+    estatusNombre === "no autorizado" ||
+    estatusNombre === "cancelada"
+  );
 };
 
 const parseFechaRequeridaTime = (fechaStr) => {
@@ -3682,31 +3854,50 @@ const sortRowsForAutomaticas = (list) => {
 const getRows = async (page = 1) => {
   loading.value = true;
   try {
+    const isCargoTab = activeTab.value === "cargo_mi_sucursal";
     const final = {
       ...filterForm.value,
       page,
     };
-    const endpoint = onlyMyUnit.value
+    if (isCargoTab) {
+      delete final.is_automatica;
+    }
+    const endpoint = isCargoTab
+      ? "/api/gasolinas/notificados"
+      : onlyMyUnit.value
       ? "/api/gasolinas/auth"
       : "/api/gasolinas";
     const res = await sendRequest("POST", final, endpoint, "");
     if (res) {
       const rawData = res.data || [];
-      rows.value = filterForm.value.is_automatica
-        ? sortRowsForAutomaticas(rawData)
-        : rawData;
+      rows.value =
+        !isCargoTab && filterForm.value.is_automatica
+          ? sortRowsForAutomaticas(rawData)
+          : rawData;
       current_page.value = res.current_page || 1;
       next_page_url.value = res.next_page_url;
       prev_page_url.value = res.prev_page_url;
       last_page.value = res.last_page || 1;
       totalRegistros.value = res.total || rows.value.length;
       if (res.status_counts) {
-        statusCounts.value = {
-          ...statusCounts.value,
-          ...res.status_counts,
-        };
+        if (isCargoTab) {
+          const {
+            manuales: _ignoredManuales,
+            automaticas: _ignoredAutomaticas,
+            ...restCounts
+          } = res.status_counts;
+          statusCounts.value = {
+            ...statusCounts.value,
+            ...restCounts,
+          };
+        } else {
+          statusCounts.value = {
+            ...statusCounts.value,
+            ...res.status_counts,
+          };
+        }
       }
-      if (onlyMyUnit.value) {
+      if (onlyMyUnit.value && !isCargoTab) {
         if (Array.isArray(res.assigned_vehicles)) {
           assignedVehicles.value = res.assigned_vehicles;
         } else if (res.assigned_vehicle) {
@@ -3735,11 +3926,11 @@ const postRow = async () => {
     const final = add.value.formGasolina;
     const res = await sendRequest("POST", final, "/api/gasolina", "");
     if (res) {
+      syncVehicleUltimoKm(final?.vehicle_id, final?.km_evento);
       showAdd.value = false;
       activeTab.value = "manuales";
       filterForm.value.is_automatica = false;
       getRows(1);
-      getForms();
     }
   } finally {
     saving.value = false;
@@ -3764,9 +3955,9 @@ const putRow = async () => {
       ""
     );
     if (res) {
+      syncVehicleUltimoKm(final?.vehicle_id, final?.km_evento);
       showEdit.value = false;
       getRows(current_page.value);
-      getForms();
     }
   } finally {
     saving.value = false;
@@ -3783,7 +3974,6 @@ const deleteRow = async () => {
   selectedRow.value = null;
   showDelete.value = false;
   getRows(current_page.value);
-  getForms();
 };
 
 const formatKm = (val) => {
@@ -3802,10 +3992,6 @@ const formatFecha = (fechaStr) => {
   }
   return date.formatDate(fechaStr, "DD/MM/YYYY");
 };
-
-watch(current_page, (newPage) => {
-  getRows(newPage);
-});
 
 watch(
   () => route.path,

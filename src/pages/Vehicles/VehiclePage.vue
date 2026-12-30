@@ -77,6 +77,26 @@
           />
         </div>
 
+        <div class="col-12 col-sm-6 col-md-2">
+          <q-select
+            v-model="filterForm.tipo_combustible_id"
+            :options="tiposCombustible"
+            label="Combustible"
+            option-value="id"
+            option-label="nombre"
+            option-disable="inactive"
+            emit-value
+            map-options
+            transition-show="jump-up"
+            transition-hide="jump-up"
+            clearable
+            outlined
+            dense
+            options-dense
+            @update:model-value="getRows()"
+          />
+        </div>
+
         <div class="col-12 col-sm-6 col-md-3">
           <q-select
             v-model="filterForm.sucursal_id"
@@ -167,7 +187,7 @@
           />
         </div>
 
-        <div class="col-12 col-md-3 flex justify-end q-gutter-sm">
+        <div class="col-12 col-md-3 q-ml-auto flex justify-end q-gutter-sm">
           <q-btn
             outline
             label="Catálogos"
@@ -287,21 +307,33 @@
           </q-td>
         </template>
 
-        <template v-slot:body-cell-sucursal="props">
+        <template v-slot:body-cell-tipo_combustible="props">
           <q-td :props="props">
-            {{ props.row.sucursal?.nombre }}
+            <q-badge
+              v-if="props.row.tipo_combustible?.nombre"
+              color="teal-1"
+              text-color="teal-10"
+              class="q-px-sm q-py-xs text-weight-medium"
+            >
+              <q-icon name="local_gas_station" size="12px" class="q-mr-xs" />
+              {{ props.row.tipo_combustible.nombre }}
+            </q-badge>
+            <span v-else class="text-grey-5">—</span>
           </q-td>
         </template>
 
-        <template v-slot:body-cell-linea="props">
+        <template v-slot:body-cell-asignacion="props">
           <q-td :props="props">
-            {{ props.row.linea?.nombre }}
-          </q-td>
-        </template>
-
-        <template v-slot:body-cell-departamento="props">
-          <q-td :props="props">
-            {{ props.row.departamento?.nombre }}
+            <div class="text-weight-medium">
+              {{ props.row.sucursal?.nombre || "—" }}
+            </div>
+            <div class="text-caption text-grey-7">
+              {{
+                [props.row.linea?.nombre, props.row.departamento?.nombre]
+                  .filter(Boolean)
+                  .join(" • ") || "—"
+              }}
+            </div>
           </q-td>
         </template>
 
@@ -668,6 +700,7 @@ const sucursales = ref([]);
 const marcas = ref([]);
 const modelos = ref([]);
 const types = ref([]);
+const tiposCombustible = ref([]);
 const empleados = ref([]);
 
 const catalogs = computed(() => ({
@@ -677,6 +710,7 @@ const catalogs = computed(() => ({
   marcas: marcas.value,
   modelos: modelos.value,
   tipos: types.value,
+  tipos_combustible: tiposCombustible.value,
 }));
 
 const next_page_url = ref("");
@@ -689,6 +723,7 @@ const filterForm = ref({
   marca_id: null,
   modelo_id: null,
   tipo_id: null,
+  tipo_combustible_id: null,
   departamento_id: null,
   linea_id: null,
   sucursal_id: null,
@@ -735,22 +770,16 @@ const columns = computed(() => {
       label: "Año",
     },
     {
-      name: "sucursal",
+      name: "tipo_combustible",
       align: "left",
-      field: "sucursal",
-      label: "Sucursal",
+      field: "tipo_combustible",
+      label: "Combustible",
     },
     {
-      name: "linea",
+      name: "asignacion",
       align: "left",
-      field: "linea",
-      label: "Linea",
-    },
-    {
-      name: "departamento",
-      align: "left",
-      field: "departamento",
-      label: "Departamento",
+      field: "asignacion",
+      label: "Sucursal / Línea / Depto",
     },
 
     {
@@ -919,6 +948,7 @@ const getForms = async () => {
   marcas.value = res.marcas;
   modelos.value = res.modelos;
   types.value = res.tipos;
+  tiposCombustible.value = res.tipos_combustible || [];
   empleados.value = res.empleados;
 };
 

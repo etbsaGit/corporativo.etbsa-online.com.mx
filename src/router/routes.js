@@ -87,6 +87,11 @@ const routes = [
         component: () => import("src/pages/Vehicles/VehiclePage.vue"),
       },
       {
+        path: "/bidones",
+        component: () =>
+          import("src/pages/CoordinacionCompras/BidonesPage.vue"),
+      },
+      {
         path: "/vehicles-dashboard",
         component: () => import("src/pages/Vehicles/VehiclesDashboardPage.vue"),
       },
